@@ -2,6 +2,9 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const prisma = require('../lib/prisma');
 const { authenticateToken } = require('../middleware/auth');
+const { uploadLogo, uploadProductImages, uploadAdImage, handleUploadError } = require('../middleware/upload');
+const path = require('path');
+const fs = require('fs');
 
 const router = express.Router();
 
@@ -36,7 +39,7 @@ const requireAdmin = async (req, res, next) => {
 // Obtenir tous les utilisateurs
 router.get('/users', requireAdmin, async (req, res) => {
   try {
-    const { page = 1, limit = 10, search, role, isBlocked } = req.query;
+    const { page = 1, limit = 10, search, role, isBlocked, isApproved } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {};
@@ -48,7 +51,10 @@ router.get('/users', requireAdmin, async (req, res) => {
       ];
     }
     if (role) where.role = role;
-    if (isBlocked !== undefined) where.isBlocked = isBlocked === 'true';
+    where.isApproved = true;
+    where.isBlocked = false;
+    
+
 
     const users = await prisma.user.findMany({
       where,
@@ -282,7 +288,7 @@ router.patch('/users/:id/approve', requireAdmin, async (req, res) => {
 // Obtenir toutes les boutiques
 router.get('/boutiques', requireAdmin, async (req, res) => {
   try {
-    const { page = 1, limit = 10, search, isActive, quartier } = req.query;
+    const { page = 1, limit = 10, search, isActive, quartier, vendorId } = req.query;
     const skip = (page - 1) * limit;
 
     const where = {};
@@ -294,6 +300,7 @@ router.get('/boutiques', requireAdmin, async (req, res) => {
     }
     if (isActive !== undefined) where.isActive = isActive === 'true';
     if (quartier) where.quartier = { contains: quartier, mode: 'insensitive' };
+    if (vendorId) where.vendorId = vendorId;
 
     const boutiques = await prisma.boutique.findMany({
       where,
@@ -450,7 +457,8 @@ router.post('/boutiques', requireAdmin, async (req, res) => {
       email,
       openingHours,
       specialties,
-      vendorId
+      vendorId,
+      logo
     } = req.body;
 
     // Vérifier que le vendeur existe
@@ -466,6 +474,17 @@ router.post('/boutiques', requireAdmin, async (req, res) => {
       return res.status(400).json({ message: 'L\'utilisateur doit être un vendeur ou un admin' });
     }
 
+    // Vérifier la limite de boutiques (4 maximum)
+    const existingBoutiquesCount = await prisma.boutique.count({
+      where: { vendorId }
+    });
+
+    if (existingBoutiquesCount >= 2) {
+      return res.status(400).json({ 
+        message: 'Ce vendeur a déjà atteint la limite de 4 boutiques maximum.' 
+      });
+    }
+
     const boutique = await prisma.boutique.create({
       data: {
         name,
@@ -478,6 +497,7 @@ router.post('/boutiques', requireAdmin, async (req, res) => {
         openingHours,
         specialties: specialties || [],
         vendorId,
+        logo: logo || null,
         isActive: true,
         isSuspended: false,
         assignedReferenceCode: `REF-${Date.now().toString(36).toUpperCase()}`,
@@ -527,9 +547,12 @@ router.get('/products', requireAdmin, async (req, res) => {
       include: {
         boutique: {
           select: {
+            id: true,
             name: true,
+            vendorId: true,
             user: {
               select: {
+                id: true,
                 name: true
               }
             }
@@ -564,6 +587,19 @@ router.get('/products/:id', requireAdmin, async (req, res) => {
     const product = await prisma.product.findUnique({
       where: { id: req.params.id },
       include: {
+        boutique: {
+          select: {
+            id: true,
+            name: true,
+            vendorId: true,
+            user: {
+              select: {
+                id: true,
+                name: true
+              }
+            }
+          }
+        },
         category: true,
         reviews: {
           include: {
@@ -769,6 +805,428 @@ router.get('/pending-approvals', requireAdmin, async (req, res) => {
   } catch (error) {
     console.error('Get pending approvals error:', error);
     res.status(500).json({ message: 'Erreur lors de la récupération des approbations en attente' });
+  }
+});
+
+// === GESTION DES LOGOS DE BOUTIQUES ===
+
+// Upload d'un logo de boutique
+router.post('/boutiques/upload-logo', requireAdmin, uploadLogo, handleUploadError, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Aucun fichier fourni' });
+    }
+
+    // Construire l'URL du fichier avec l'URL complète du backend
+    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    const logoUrl = `${baseUrl}/logoBoutique/${req.file.filename}`;
+    
+    res.json({
+      message: 'Logo uploadé avec succès',
+      logoUrl: logoUrl,
+      filename: req.file.filename
+    });
+  } catch (error) {
+    console.error('Upload logo error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload du logo' });
+  }
+});
+
+// Supprimer un logo de boutique
+router.delete('/boutiques/logo/:filename', requireAdmin, async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const logoPath = path.join(__dirname, '../../logoBoutique', filename);
+    
+    // Vérifier si le fichier existe
+    if (fs.existsSync(logoPath)) {
+      fs.unlinkSync(logoPath);
+      res.json({ message: 'Logo supprimé avec succès' });
+    } else {
+      res.status(404).json({ message: 'Logo non trouvé' });
+    }
+  } catch (error) {
+    console.error('Delete logo error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression du logo' });
+  }
+});
+
+// Nettoyer les logos orphelins (non utilisés dans la base de données)
+router.post('/boutiques/cleanup-logos', requireAdmin, async (req, res) => {
+  try {
+    const logoDir = path.join(__dirname, '../../logoBoutique');
+    
+    // Récupérer tous les logos utilisés dans la base de données
+    const boutiques = await prisma.boutique.findMany({
+      select: { logo: true }
+    });
+    
+    const usedLogos = new Set();
+    boutiques.forEach(boutique => {
+      if (boutique.logo) {
+        const filename = path.basename(boutique.logo);
+        usedLogos.add(filename);
+      }
+    });
+    
+    // Lire tous les fichiers dans le dossier logoBoutique
+    const files = fs.readdirSync(logoDir);
+    let deletedCount = 0;
+    
+    files.forEach(file => {
+      if (!usedLogos.has(file)) {
+        const filePath = path.join(logoDir, file);
+        try {
+          fs.unlinkSync(filePath);
+          deletedCount++;
+        } catch (err) {
+          console.error(`Erreur lors de la suppression de ${file}:`, err);
+        }
+      }
+    });
+    
+    res.json({
+      message: `Nettoyage terminé. ${deletedCount} fichiers orphelins supprimés.`
+    });
+  } catch (error) {
+    console.error('Cleanup logos error:', error);
+    res.status(500).json({ message: 'Erreur lors du nettoyage des logos' });
+  }
+});
+
+// === GESTION DES IMAGES DE PRODUITS ===
+
+// Upload d'images de produit (1-3 images)
+router.post('/products/upload-images', requireAdmin, uploadProductImages, handleUploadError, async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ message: 'Aucune image fournie' });
+    }
+
+    if (req.files.length > 3) {
+      return res.status(400).json({ message: 'Maximum 3 images autorisées' });
+    }
+
+    // Construire les URLs des fichiers
+    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    const imageUrls = req.files.map(file => `${baseUrl}/imageProduit/${file.filename}`);
+    
+    res.json({
+      message: 'Images uploadées avec succès',
+      imageUrls: imageUrls,
+      filenames: req.files.map(file => file.filename)
+    });
+  } catch (error) {
+    console.error('Upload product images error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload des images' });
+  }
+});
+
+// Supprimer une image de produit
+router.delete('/products/image/:filename', requireAdmin, async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const imagePath = path.join(__dirname, '../../imageProduit', filename);
+    
+    // Vérifier si le fichier existe
+    if (fs.existsSync(imagePath)) {
+      fs.unlinkSync(imagePath);
+      res.json({ message: 'Image supprimée avec succès' });
+    } else {
+      res.status(404).json({ message: 'Image non trouvée' });
+    }
+  } catch (error) {
+    console.error('Delete product image error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'image' });
+  }
+});
+
+// Nettoyer les images de produits orphelines
+router.post('/products/cleanup-images', requireAdmin, async (req, res) => {
+  try {
+    const imageDir = path.join(__dirname, '../../imageProduit');
+    
+    // Récupérer toutes les images utilisées dans la base de données
+    const products = await prisma.product.findMany({
+      select: { images: true }
+    });
+    
+    const usedImages = new Set();
+    products.forEach(product => {
+      if (product.images && Array.isArray(product.images)) {
+        product.images.forEach(imageUrl => {
+          const filename = path.basename(imageUrl);
+          usedImages.add(filename);
+        });
+      }
+    });
+    
+    // Lire tous les fichiers dans le dossier imageProduit
+    const files = fs.readdirSync(imageDir);
+    let deletedCount = 0;
+    
+    files.forEach(file => {
+      if (!usedImages.has(file)) {
+        const filePath = path.join(imageDir, file);
+        try {
+          fs.unlinkSync(filePath);
+          deletedCount++;
+        } catch (err) {
+          console.error(`Erreur lors de la suppression de ${file}:`, err);
+        }
+      }
+    });
+    
+    res.json({
+      message: `Nettoyage terminé. ${deletedCount} fichiers orphelins supprimés.`
+    });
+  } catch (error) {
+    console.error('Cleanup product images error:', error);
+    res.status(500).json({ message: 'Erreur lors du nettoyage des images' });
+  }
+});
+
+// ==================== UPLOAD D'IMAGES D'ANNONCES ====================
+
+// Upload d'image d'annonce
+router.post('/ads/upload-image', requireAdmin, uploadAdImage, handleUploadError, async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Aucune image fournie' });
+    }
+
+    // Construire l'URL de l'image
+    const baseUrl = process.env.BACKEND_URL || 'http://localhost:5000';
+    const imageUrl = `${baseUrl}/imgAnnonce/${req.file.filename}`;
+
+    res.json({ 
+      message: 'Image uploadée avec succès', 
+      imageUrl: imageUrl, 
+      filename: req.file.filename 
+    });
+  } catch (error) {
+    console.error('Upload ad image error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload de l\'image' });
+  }
+});
+
+// Supprimer une image d'annonce
+router.delete('/ads/image/:filename', requireAdmin, async (req, res) => {
+  try {
+    const filename = req.params.filename;
+    const imagePath = path.join(__dirname, '../../imgAnnonce', filename);
+    
+    if (fs.existsSync(imagePath)) {
+      fs.unlinkSync(imagePath);
+      res.json({ message: 'Image supprimée avec succès' });
+    } else {
+      res.status(404).json({ message: 'Image non trouvée' });
+    }
+  } catch (error) {
+    console.error('Delete ad image error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'image' });
+  }
+});
+
+// Nettoyer les images d'annonces orphelines
+router.post('/ads/cleanup-images', requireAdmin, async (req, res) => {
+  try {
+    const ads = await prisma.ad.findMany({
+      select: { imageUrl: true }
+    });
+
+    const usedImages = new Set();
+    ads.forEach(ad => {
+      if (ad.imageUrl) {
+        const filename = ad.imageUrl.split('/').pop();
+        usedImages.add(filename);
+      }
+    });
+
+    const imgAnnonceDir = path.join(__dirname, '../../imgAnnonce');
+    const files = fs.readdirSync(imgAnnonceDir);
+    
+    let deletedCount = 0;
+    files.forEach(file => {
+      if (!usedImages.has(file)) {
+        const filePath = path.join(imgAnnonceDir, file);
+        fs.unlinkSync(filePath);
+        deletedCount++;
+      }
+    });
+
+    res.json({ 
+      message: `${deletedCount} images orphelines supprimées`,
+      deletedCount 
+    });
+  } catch (error) {
+    console.error('Cleanup ad images error:', error);
+    res.status(500).json({ message: 'Erreur lors du nettoyage des images' });
+  }
+});
+
+// ==================== GESTION DES ANNONCES ====================
+
+// Obtenir toutes les annonces (admin seulement)
+router.get('/ads', requireAdmin, async (req, res) => {
+  try {
+    const { page = 1, limit = 10, isActive, search } = req.query;
+    const skip = (page - 1) * limit;
+
+    let where = {};
+    
+    if (isActive !== undefined) {
+      where.isActive = isActive === 'true';
+    }
+    
+    if (search) {
+      where.OR = [
+        { title: { contains: search, mode: 'insensitive' } },
+        { description: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+
+    const ads = await prisma.ad.findMany({
+      where,
+      skip: parseInt(skip),
+      take: parseInt(limit),
+      orderBy: { createdAt: 'desc' }
+    });
+
+    const total = await prisma.ad.count({ where });
+
+    res.json({
+      ads,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Get ads error:', error);
+    res.status(500).json({ message: 'Erreur lors du chargement des annonces' });
+  }
+});
+
+// Obtenir une annonce par ID
+router.get('/ads/:id', requireAdmin, async (req, res) => {
+  try {
+    const ad = await prisma.ad.findUnique({
+      where: { id: req.params.id }
+    });
+
+    if (!ad) {
+      return res.status(404).json({ message: 'Annonce non trouvée' });
+    }
+
+    res.json(ad);
+  } catch (error) {
+    console.error('Get ad error:', error);
+    res.status(500).json({ message: 'Erreur lors du chargement de l\'annonce' });
+  }
+});
+
+// Créer une annonce
+router.post('/ads', requireAdmin, async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      imageUrl,
+      targetUrl,
+      startDate,
+      endDate,
+      isActive = true
+    } = req.body;
+
+    // Validation des champs requis
+    if (!title || !imageUrl) {
+      return res.status(400).json({ message: 'Le titre et l\'image sont requis' });
+    }
+
+    const ad = await prisma.ad.create({
+      data: {
+        title,
+        description,
+        imageUrl,
+        targetUrl,
+        startDate: startDate ? new Date(startDate) : new Date(),
+        endDate: endDate ? new Date(endDate) : null,
+        isActive
+      }
+    });
+
+    res.status(201).json(ad);
+  } catch (error) {
+    console.error('Create ad error:', error);
+    res.status(500).json({ message: 'Erreur lors de la création de l\'annonce' });
+  }
+});
+
+// Modifier une annonce
+router.put('/ads/:id', requireAdmin, async (req, res) => {
+  try {
+    const {
+      title,
+      description,
+      imageUrl,
+      targetUrl,
+      startDate,
+      endDate,
+      isActive
+    } = req.body;
+
+    const ad = await prisma.ad.update({
+      where: { id: req.params.id },
+      data: {
+        title,
+        description,
+        imageUrl,
+        targetUrl,
+        startDate: startDate ? new Date(startDate) : undefined,
+        endDate: endDate ? new Date(endDate) : null,
+        isActive,
+        updatedAt: new Date()
+      }
+    });
+
+    res.json(ad);
+  } catch (error) {
+    console.error('Update ad error:', error);
+    res.status(500).json({ message: 'Erreur lors de la modification de l\'annonce' });
+  }
+});
+
+// Supprimer une annonce
+router.delete('/ads/:id', requireAdmin, async (req, res) => {
+  try {
+    await prisma.ad.delete({
+      where: { id: req.params.id }
+    });
+
+    res.json({ message: 'Annonce supprimée avec succès' });
+  } catch (error) {
+    console.error('Delete ad error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'annonce' });
+  }
+});
+
+// Activer/Désactiver une annonce
+router.patch('/ads/:id/toggle', requireAdmin, async (req, res) => {
+  try {
+    const { isActive } = req.body;
+    
+    const ad = await prisma.ad.update({
+      where: { id: req.params.id },
+      data: { isActive }
+    });
+
+    res.json(ad);
+  } catch (error) {
+    console.error('Toggle ad status error:', error);
+    res.status(500).json({ message: 'Erreur lors de la modification du statut de l\'annonce' });
   }
 });
 
