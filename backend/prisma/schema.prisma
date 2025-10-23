@@ -102,10 +102,6 @@ model Product {
   boutiqueId    String
   isAvailable   Boolean?  @default(true)
   isActive      Boolean?  @default(true)
-  validationStatus ValidationStatus @default(PENDING)
-  validatedAt   DateTime?
-  validatedBy   String?
-  rejectionReason String?
   createdAt     DateTime? @default(now())
   updatedAt     DateTime? @default(now())
 
@@ -179,11 +175,5 @@ enum SecuritySeverity {
   MEDIUM
   HIGH
   CRITICAL
-}
-
-enum ValidationStatus {
-  PENDING
-  APPROVED
-  REJECTED
 }
 
