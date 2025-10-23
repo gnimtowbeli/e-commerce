@@ -127,7 +127,15 @@ router.post('/', authenticateToken, async (req, res) => {
       }
     }
 
-    // Vérifier les limites d'abonnement pour les vendeurs
+    // Vérifier les limites d'abonnement pour les vendeurs (TEMPORAIREMENT DÉSACTIVÉ)
+    console.log('=== VÉRIFICATION DES LIMITES DÉSACTIVÉE ===');
+    console.log('Vendeur ID:', req.user.userId);
+    console.log('Boutique ID:', boutiqueId);
+    console.log('Rôle utilisateur:', req.user.role);
+    console.log('⚠️ ATTENTION: Vérification des limites désactivée pour debug');
+    
+    // TODO: Réactiver la vérification des limites après résolution du problème
+    /*
     if (req.user.role === 'VENDOR' && boutiqueId) {
       try {
         console.log('=== DEBUG LIMITES PRODUITS ===');
@@ -166,6 +174,7 @@ router.post('/', authenticateToken, async (req, res) => {
       console.log('Rôle:', req.user.role);
       console.log('Boutique ID:', boutiqueId);
     }
+    */
     console.log(" Création de produit !!!!!!!!!! :", req.body);
     const product = await prisma.product.create({
       data: {
