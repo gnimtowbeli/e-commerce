@@ -11,6 +11,7 @@ const cartRoutes = require('./routes/cart');
 const userRoutes = require('./routes/users');
 const boutiqueRoutes = require('./routes/boutiques');
 const adminRoutes = require('./routes/admin');
+const annonceRoutes = require('./routes/annonces');
 
 // Load environment variables
 dotenv.config();
@@ -28,6 +29,16 @@ app.use(cors({
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Servir les fichiers statiques pour les logos de boutiques
+const path = require('path');
+app.use('/logoBoutique', express.static(path.join(__dirname, '../logoBoutique')));
+
+// Servir les fichiers statiques pour les images de produits
+app.use('/imageProduit', express.static(path.join(__dirname, '../imageProduit')));
+
+// Servir les fichiers statiques pour les images des annonces
+app.use('/imgAnnonce', express.static(path.join(__dirname, '../imgAnnonce')));
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/products', productRoutes);
@@ -37,6 +48,7 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/boutiques', boutiqueRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/annonces', annonceRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

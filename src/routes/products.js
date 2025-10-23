@@ -32,6 +32,7 @@ router.get('/', async (req, res) => {
       include: {
         boutique: {
           select: {
+            id: true,
             name: true,
             phone: true,
             whatsapp: true,
@@ -74,6 +75,7 @@ router.get('/:id', async (req, res) => {
       include: {
         boutique: {
           select: {
+            id: true,
             name: true,
             address: true,
             phone: true,
