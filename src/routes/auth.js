@@ -32,7 +32,7 @@ router.post('/register', async (req, res) => {
     });
 
     if (existingUser) {
-      return res.status(400).json({ message: 'Utilisateur déjà existant' });
+      return res.status(400).json({ message: 'Utilisateur déjà existant (email ou téléphone déjà utilisé)' });
     }
 
     // Hash password
