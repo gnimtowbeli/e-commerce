@@ -22,6 +22,7 @@ import {
 } from '@mui/material';
 import { Add, Delete } from '@mui/icons-material';
 import { adminService } from '../../services/adminService';
+import categorieService from '../../services/categorieService';
 
 const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
   const [formData, setFormData] = useState({
@@ -35,20 +36,36 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
   });
   const [vendors, setVendors] = useState([]);
   const [boutiques, setBoutiques] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [loadingCategories, setLoadingCategories] = useState(false);
   const [selectedVendor, setSelectedVendor] = useState('');
   const [loading, setLoading] = useState(false);
   const [loadingBoutiques, setLoadingBoutiques] = useState(false);
   const [error, setError] = useState('');
+  const [imageFiles, setImageFiles] = useState([]);
+  const [imagePreviews, setImagePreviews] = useState([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
-  const categoryOptions = [
-    'Mode', 'Accessoires', 'Chaussures', 'Bijoux', 'Cosmétiques',
-    'Électronique', 'Maison', 'Sport', 'Livre', 'Alimentation'
-  ];
+  // Fonction pour charger les catégories actives
+  const loadCategories = async () => {
+    try {
+      setLoadingCategories(true);
+      const categoriesData = await categorieService.getCategories();
+      console.log('Categories loaded in ProductModal:', categoriesData);
+      setCategories(categoriesData);
+    } catch (err) {
+      console.error('Erreur lors du chargement des catégories:', err);
+    } finally {
+      setLoadingCategories(false);
+    }
+  };
 
   useEffect(() => {
     if (open) {
       loadVendors();
+      loadCategories();
       if (product) {
+        console.log('Product data:', product);
         setFormData({
           name: product.name || '',
           description: product.description || '',
@@ -58,11 +75,16 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
           images: product.images || [],
           boutiqueId: product.boutiqueId || ''
         });
+        setImagePreviews(product.images || []);
         
         // Charger les boutiques du vendeur si le produit a une boutique
         if (product.boutique?.user?.id) {
+          console.log('Setting vendor:', product.boutique.user.id);
           setSelectedVendor(product.boutique.user.id);
-          loadBoutiques(product.boutique.user.id);
+          // Charger les boutiques de manière asynchrone
+          setTimeout(() => {
+            loadBoutiques(product.boutique.user.id);
+          }, 100);
         }
       } else {
         setFormData({
@@ -74,6 +96,8 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
           images: [],
           boutiqueId: ''
         });
+        setImagePreviews([]);
+        setImageFiles([]);
         setSelectedVendor('');
         setBoutiques([]); // Réinitialiser les boutiques
       }
@@ -123,37 +147,97 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
     }));
   };
 
-  const handleImageUpload = (e) => {
+  const handleImageUpload = async (e) => {
     const files = Array.from(e.target.files);
     
+    // Vérifier le nombre d'images (max 3)
+    if (imageFiles.length + files.length > 3) {
+      setError('Maximum 3 images autorisées');
+      return;
+    }
+
+    // Vérifier les types de fichiers
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+    const invalidFiles = files.filter(file => !allowedTypes.includes(file.type));
+    if (invalidFiles.length > 0) {
+      setError('Seules les images (JPEG, JPG, PNG, GIF, WEBP) sont autorisées');
+      return;
+    }
+
+    // Vérifier la taille (5MB max par fichier)
+    const oversizedFiles = files.filter(file => file.size > 5 * 1024 * 1024);
+    if (oversizedFiles.length > 0) {
+      setError('Les fichiers ne doivent pas dépasser 5MB');
+      return;
+    }
+
+    setError('');
+    setImageFiles(prev => [...prev, ...files]);
+
+    // Créer des aperçus
+    const newPreviews = [];
     files.forEach(file => {
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = (event) => {
-          setFormData(prev => ({
-            ...prev,
-            images: [...prev.images, event.target.result]
-          }));
-        };
-        reader.readAsDataURL(file);
-      }
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        newPreviews.push(event.target.result);
+        setImagePreviews(prev => [...prev, ...newPreviews]);
+      };
+      reader.readAsDataURL(file);
     });
-    
+
+    // Uploader les fichiers
+    setUploadingImages(true);
+    try {
+      const response = await adminService.uploadProductImages(files);
+      setFormData(prev => ({
+        ...prev,
+        images: [...prev.images, ...response.imageUrls]
+      }));
+    } catch (err) {
+      setError(err.response?.data?.message || 'Erreur lors de l\'upload des images');
+      // Retirer les fichiers ajoutés en cas d'erreur
+      setImageFiles(prev => prev.slice(0, -files.length));
+      setImagePreviews(prev => prev.slice(0, -files.length));
+    } finally {
+      setUploadingImages(false);
+    }
+
     // Reset the input
     e.target.value = '';
   };
 
-  const removeImage = (index) => {
+  const removeImage = async (index) => {
+    // Supprimer l'image du serveur si elle a été uploadée
+    const imageUrl = formData.images[index];
+    if (imageUrl && imageUrl.includes('/imageProduit/')) {
+      try {
+        const filename = imageUrl.split('/').pop();
+        await adminService.deleteProductImage(filename);
+      } catch (err) {
+        console.error('Erreur lors de la suppression de l\'image:', err);
+      }
+    }
+
+    // Supprimer de tous les états
     setFormData(prev => ({
       ...prev,
       images: prev.images.filter((_, i) => i !== index)
     }));
+    setImageFiles(prev => prev.filter((_, i) => i !== index));
+    setImagePreviews(prev => prev.filter((_, i) => i !== index));
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
     setError('');
+
+    // Vérifier qu'il y a au moins 1 image
+    if (formData.images.length === 0) {
+      setError('Au moins 1 image est requise pour le produit');
+      setLoading(false);
+      return;
+    }
 
     try {
       const dataToSend = {
@@ -234,7 +318,7 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
                 </Box>
 
                 <Autocomplete
-                  options={categoryOptions}
+                  options={categories.map(cat => cat.libelle)}
                   value={formData.category}
                   onChange={(event, newValue) => {
                     setFormData(prev => ({ ...prev, category: newValue }));
@@ -326,7 +410,7 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
               </Box>
 
               <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
-                {formData.images.map((image, index) => (
+                {(imagePreviews.length > 0 ? imagePreviews : formData.images).map((image, index) => (
                   <Card key={index} sx={{ width: 100, height: 100, position: 'relative' }}>
                     <CardMedia
                       component="img"
@@ -352,6 +436,16 @@ const ProductModal = ({ open, onClose, onSuccess, product = null }) => {
                   </Card>
                 ))}
               </Box>
+
+              <Typography variant="caption" display="block" sx={{ mt: 1, color: 'text.secondary' }}>
+                {formData.images.length}/3 images • Formats acceptés: JPEG, JPG, PNG, GIF, WEBP (max 5MB)
+              </Typography>
+
+              {uploadingImages && (
+                <Typography variant="body2" color="primary" sx={{ mt: 1 }}>
+                  Upload en cours...
+                </Typography>
+              )}
             </Grid>
           </Grid>
         </DialogContent>

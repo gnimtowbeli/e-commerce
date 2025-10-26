@@ -14,9 +14,10 @@ import {
   Alert,
   Typography,
   Switch,
-  FormControlLabel
+  FormControlLabel,IconButton
 } from '@mui/material';
 import { adminService } from '../../services/adminService';
+import { VisibilityOff, Visibility } from '@mui/icons-material';
 
 const UserModal = ({ open, onClose, onSuccess, user = null }) => {
   const [formData, setFormData] = useState({
@@ -28,6 +29,7 @@ const UserModal = ({ open, onClose, onSuccess, user = null }) => {
     isBlocked: false
   });
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -126,11 +128,21 @@ const UserModal = ({ open, onClose, onSuccess, user = null }) => {
             <TextField
               name="password"
               label={user ? 'Nouveau mot de passe (laisser vide pour ne pas changer)' : 'Mot de passe'}
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={formData.password}
               onChange={handleChange}
               required={!user}
               fullWidth
+              InputProps={{
+                endAdornment: (
+                  <IconButton
+                    onClick={() => setShowPassword(!showPassword)}
+                    edge="end"
+                  >
+                    {showPassword ? <VisibilityOff /> : <Visibility />}
+                  </IconButton>
+                )
+              }}
             />
 
             <FormControl fullWidth>

@@ -2,6 +2,9 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const prisma = require('../lib/prisma');
 const { authenticateToken } = require('../middleware/auth');
+const { uploadProductImages, uploadBoutiqueLogo, uploadAdImage } = require('../middleware/upload');
+const path = require('path');
+const fs = require('fs');
 
 const router = express.Router();
 
@@ -568,6 +571,24 @@ router.post('/products', async (req, res) => {
       boutiqueId,
       isActive = true
     } = req.body;
+
+    // Vérifier que la boutique est active
+    if (boutiqueId) {
+      const boutique = await prisma.boutique.findUnique({
+        where: { id: boutiqueId },
+        select: { isActive: true, name: true }
+      });
+      
+      if (!boutique) {
+        return res.status(404).json({ message: 'Boutique non trouvée.' });
+      }
+      
+      if (!boutique.isActive) {
+        return res.status(403).json({ 
+          message: `Impossible d'ajouter des produits à la boutique "${boutique.name}" car elle est inactive. Veuillez d'abord activer la boutique.` 
+        });
+      }
+    }
 
     const product = await prisma.product.create({
       data: {
@@ -1175,6 +1196,322 @@ router.get('/stats', async (req, res) => {
   } catch (error) {
     console.error('Get stats error:', error);
     res.status(500).json({ message: 'Erreur lors du chargement des statistiques' });
+  }
+});
+
+// === GESTION DES UPLOADS D'IMAGES ===
+
+// Upload d'images de produits
+router.post('/products/upload-images', uploadProductImages.array('images', 3), async (req, res) => {
+  try {
+    if (!req.files || req.files.length === 0) {
+      return res.status(400).json({ message: 'Aucune image fournie' });
+    }
+
+    const imageUrls = req.files.map(file => `/imageProduit/${file.filename}`);
+    
+    res.json({
+      message: 'Images uploadées avec succès',
+      imageUrls
+    });
+  } catch (error) {
+    console.error('Upload product images error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload des images' });
+  }
+});
+
+// Suppression d'une image de produit
+router.delete('/products/image/:filename', async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const filePath = path.join(__dirname, '../../imageProduit', filename);
+    
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    
+    res.json({ message: 'Image supprimée avec succès' });
+  } catch (error) {
+    console.error('Delete product image error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'image' });
+  }
+});
+
+// Upload de logo de boutique
+router.post('/boutiques/upload-logo', uploadBoutiqueLogo.single('logo'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Aucun logo fourni' });
+    }
+
+    const logoUrl = `/logoBoutique/${req.file.filename}`;
+    
+    res.json({
+      message: 'Logo uploadé avec succès',
+      logoUrl
+    });
+  } catch (error) {
+    console.error('Upload boutique logo error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload du logo' });
+  }
+});
+
+// Suppression d'un logo de boutique
+router.delete('/boutiques/logo/:filename', async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const filePath = path.join(__dirname, '../../logoBoutique', filename);
+    
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    
+    res.json({ message: 'Logo supprimé avec succès' });
+  } catch (error) {
+    console.error('Delete boutique logo error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression du logo' });
+  }
+});
+
+// Upload d'image d'annonce
+router.post('/ads/upload-image', uploadAdImage.single('image'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'Aucune image fournie' });
+    }
+
+    const imageUrl = `/imgAnnonce/${req.file.filename}`;
+    
+    res.json({
+      message: 'Image uploadée avec succès',
+      imageUrl
+    });
+  } catch (error) {
+    console.error('Upload ad image error:', error);
+    res.status(500).json({ message: 'Erreur lors de l\'upload de l\'image' });
+  }
+});
+
+// Suppression d'une image d'annonce
+router.delete('/ads/image/:filename', async (req, res) => {
+  try {
+    const { filename } = req.params;
+    const filePath = path.join(__dirname, '../../imgAnnonce', filename);
+    
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+    
+    res.json({ message: 'Image supprimée avec succès' });
+  } catch (error) {
+    console.error('Delete ad image error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de l\'image' });
+  }
+});
+
+// === GESTION DES CATÉGORIES ===
+
+// Obtenir toutes les catégories
+router.get('/categories', async (req, res) => {
+  try {
+    const { page = 1, limit = 10, search, statut } = req.query;
+    const skip = (page - 1) * limit;
+
+    const where = {};
+    if (search) {
+      where.OR = [
+        { code: { contains: search, mode: 'insensitive' } },
+        { libelle: { contains: search, mode: 'insensitive' } }
+      ];
+    }
+    if (statut) {
+      where.statut = statut;
+    }
+
+    const [categories, total] = await Promise.all([
+      prisma.categorie.findAll({
+        where,
+        skip: parseInt(skip),
+        take: parseInt(limit),
+        orderBy: { libelle: 'asc' }
+      }),
+      prisma.categorie.count({ where })
+    ]);
+
+    res.json({
+      categories,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit)
+      }
+    });
+  } catch (error) {
+    console.error('Get categories error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération des catégories' });
+  }
+});
+
+// Obtenir une catégorie par ID
+router.get('/categories/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const category = await prisma.categorie.findUnique({
+      where: { id },
+      include: {
+        products: {
+          select: {
+            id: true,
+            name: true,
+            price: true,
+            isActive: true
+          }
+        }
+      }
+    });
+
+    if (!category) {
+      return res.status(404).json({ message: 'Catégorie non trouvée' });
+    }
+
+    res.json(category);
+  } catch (error) {
+    console.error('Get category error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération de la catégorie' });
+  }
+});
+
+// Créer une nouvelle catégorie
+router.post('/categories', async (req, res) => {
+  try {
+    const { code, libelle, statut = 'ACTIF' } = req.body;
+
+    if (!code || !libelle) {
+      return res.status(400).json({ message: 'Code et libellé requis' });
+    }
+
+    // Vérifier si le code existe déjà
+    const existingCategory = await prisma.categorie.findUnique({
+      where: { code }
+    });
+
+    if (existingCategory) {
+      return res.status(400).json({ message: 'Ce code de catégorie existe déjà' });
+    }
+
+    const category = await prisma.categorie.create({
+      data: {
+        code,
+        libelle,
+        statut
+      }
+    });
+
+    res.status(201).json({
+      message: 'Catégorie créée avec succès',
+      category
+    });
+  } catch (error) {
+    console.error('Create category error:', error);
+    res.status(500).json({ message: 'Erreur lors de la création de la catégorie' });
+  }
+});
+
+// Mettre à jour une catégorie
+router.put('/categories/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { code, libelle, statut } = req.body;
+
+    if (!code || !libelle) {
+      return res.status(400).json({ message: 'Code et libellé requis' });
+    }
+
+    // Vérifier si le code existe déjà pour une autre catégorie
+    const existingCategory = await prisma.categorie.findFirst({
+      where: {
+        code,
+        NOT: { id }
+      }
+    });
+
+    if (existingCategory) {
+      return res.status(400).json({ message: 'Ce code de catégorie existe déjà' });
+    }
+
+    const category = await prisma.categorie.update({
+      where: { id },
+      data: {
+        code,
+        libelle,
+        statut
+      }
+    });
+
+    res.json({
+      message: 'Catégorie mise à jour avec succès',
+      category
+    });
+  } catch (error) {
+    console.error('Update category error:', error);
+    res.status(500).json({ message: 'Erreur lors de la mise à jour de la catégorie' });
+  }
+});
+
+// Supprimer une catégorie (changer le statut à SUPPRIME)
+router.delete('/categories/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    // Vérifier s'il y a des produits associés
+    const productsCount = await prisma.product.count({
+      where: { categorieId: id }
+    });
+
+    if (productsCount > 0) {
+      return res.status(400).json({ 
+        message: `Impossible de supprimer cette catégorie. ${productsCount} produit(s) y sont associés.` 
+      });
+    }
+
+    const category = await prisma.categorie.update({
+      where: { id },
+      data: { statut: 'SUPPRIME' }
+    });
+
+    res.json({
+      message: 'Catégorie supprimée avec succès',
+      category
+    });
+  } catch (error) {
+    console.error('Delete category error:', error);
+    res.status(500).json({ message: 'Erreur lors de la suppression de la catégorie' });
+  }
+});
+
+// Activer/Désactiver une catégorie
+router.patch('/categories/:id/toggle-status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { statut } = req.body;
+
+    if (!['ACTIF', 'INACTIF'].includes(statut)) {
+      return res.status(400).json({ message: 'Statut invalide. Utilisez ACTIF ou INACTIF' });
+    }
+
+    const category = await prisma.categorie.update({
+      where: { id },
+      data: { statut }
+    });
+
+    res.json({
+      message: `Catégorie ${statut === 'ACTIF' ? 'activée' : 'désactivée'} avec succès`,
+      category
+    });
+  } catch (error) {
+    console.error('Toggle category status error:', error);
+    res.status(500).json({ message: 'Erreur lors du changement de statut' });
   }
 });
 

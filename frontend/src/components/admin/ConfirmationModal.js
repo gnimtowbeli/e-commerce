@@ -44,10 +44,6 @@ const ConfirmationModal = ({
             {message}
           </Typography>
         </Alert>
-        
-        <Typography variant="body2" color="text.secondary">
-          Cette action est irréversible. Veuillez confirmer votre choix.
-        </Typography>
       </DialogContent>
       
       <DialogActions sx={{ p: 2, gap: 1 }}>

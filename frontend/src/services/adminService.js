@@ -98,6 +98,112 @@ export const adminService = {
     return response.data;
   },
 
+  // === GESTION DES LOGOS DE BOUTIQUES ===
+  
+  uploadBoutiqueLogo: async (logoFile) => {
+    const formData = new FormData();
+    formData.append('logo', logoFile);
+    
+    const response = await api.post('/admin/boutiques/upload-logo', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  deleteBoutiqueLogo: async (filename) => {
+    const response = await api.delete(`/admin/boutiques/logo/${filename}`);
+    return response.data;
+  },
+
+  cleanupBoutiqueLogos: async () => {
+    const response = await api.post('/admin/boutiques/cleanup-logos');
+    return response.data;
+  },
+
+  // === GESTION DES IMAGES DE PRODUITS ===
+  
+  uploadProductImages: async (imageFiles) => {
+    const formData = new FormData();
+    imageFiles.forEach((file, index) => {
+      formData.append('images', file);
+    });
+    
+    const response = await api.post('/admin/products/upload-images', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  deleteProductImage: async (filename) => {
+    const response = await api.delete(`/admin/products/image/${filename}`);
+    return response.data;
+  },
+
+  cleanupProductImages: async () => {
+    const response = await api.post('/admin/products/cleanup-images');
+    return response.data;
+  },
+
+  // === GESTION DES ANNONCES ===
+  
+  getAds: async (params = {}) => {
+    const response = await api.get('/admin/ads', { params });
+    return response.data;
+  },
+
+  getAd: async (id) => {
+    const response = await api.get(`/admin/ads/${id}`);
+    return response.data;
+  },
+
+  createAd: async (adData) => {
+    const response = await api.post('/admin/ads', adData);
+    return response.data;
+  },
+
+  updateAd: async (id, adData) => {
+    const response = await api.put(`/admin/ads/${id}`, adData);
+    return response.data;
+  },
+
+  deleteAd: async (id) => {
+    const response = await api.delete(`/admin/ads/${id}`);
+    return response.data;
+  },
+
+  toggleAdStatus: async (id, isActive) => {
+    const response = await api.patch(`/admin/ads/${id}/toggle`, { isActive });
+    return response.data;
+  },
+
+  // === GESTION DES IMAGES D'ANNONCES ===
+  
+  uploadAdImage: async (imageFile) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+    
+    const response = await api.post('/admin/ads/upload-image', formData, {
+      headers: {
+        'Content-Type': 'multipart/form-data',
+      },
+    });
+    return response.data;
+  },
+
+  deleteAdImage: async (filename) => {
+    const response = await api.delete(`/admin/ads/image/${filename}`);
+    return response.data;
+  },
+
+  cleanupAdImages: async () => {
+    const response = await api.post('/admin/ads/cleanup-images');
+    return response.data;
+  },
+
   // === STATISTIQUES ===
   
   getStats: async () => {

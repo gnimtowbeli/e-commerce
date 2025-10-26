@@ -3,98 +3,161 @@ const prisma = require('../lib/prisma');
 
 const router = express.Router();
 
-// Get all categories
+// Obtenir toutes les catégories actives (route publique)
 router.get('/', async (req, res) => {
   try {
-    const categories = await prisma.category.findMany({
-      include: {
+    const categories = await prisma.categorie.findMany({
+      where: { statut: 'ACTIF' },
+      orderBy: { libelle: 'asc' },
+      select: {
+        id: true,
+        code: true,
+        libelle: true,
         _count: {
-          select: { products: true }
-        }
-      },
-      orderBy: { name: 'asc' }
-    });
-
-    res.json(categories);
-  } catch (error) {
-    console.error('Get categories error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Get single category
-router.get('/:id', async (req, res) => {
-  try {
-    const category = await prisma.category.findUnique({
-      where: { id: req.params.id },
-      include: {
-        products: {
-          include: {
-            reviews: {
-              select: {
-                rating: true
-              }
+          select: {
+            products: {
+              where: { isActive: true }
             }
           }
         }
       }
     });
 
+    res.json(categories);
+  } catch (error) {
+    console.error('Get categories error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération des catégories' });
+  }
+});
+
+// Obtenir une catégorie par code (route publique)
+router.get('/:code', async (req, res) => {
+  try {
+    const { code } = req.params;
+    
+    const category = await prisma.categorie.findUnique({
+      where: { 
+        code,
+        statut: 'ACTIF'
+      },
+      include: {
+        products: {
+          where: { isActive: true },
+          select: {
+            id: true,
+            name: true,
+            description: true,
+            price: true,
+            images: true,
+            stockQuantity: true,
+            boutique: {
+              select: {
+                id: true,
+                name: true,
+                address: true,
+                quartier: true
+              }
+            }
+          },
+          orderBy: { createdAt: 'desc' }
+        }
+      }
+    });
+
     if (!category) {
-      return res.status(404).json({ message: 'Category not found' });
+      return res.status(404).json({ message: 'Catégorie non trouvée' });
     }
 
     res.json(category);
   } catch (error) {
-    console.error('Get category error:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    console.error('Get category by code error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération de la catégorie' });
   }
 });
 
-// Create category (Admin only)
-router.post('/', async (req, res) => {
+// Obtenir les produits d'une catégorie avec pagination
+router.get('/:code/products', async (req, res) => {
   try {
-    const { name } = req.body;
+    const { code } = req.params;
+    const { page = 1, limit = 12, sort = 'newest' } = req.query;
+    const skip = (page - 1) * limit;
 
-    const category = await prisma.category.create({
-      data: { name }
+    // Vérifier que la catégorie existe
+    const category = await prisma.categorie.findUnique({
+      where: { 
+        code,
+        statut: 'ACTIF'
+      }
     });
 
-    res.status(201).json(category);
-  } catch (error) {
-    console.error('Create category error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
+    if (!category) {
+      return res.status(404).json({ message: 'Catégorie non trouvée' });
+    }
 
-// Update category (Admin only)
-router.put('/:id', async (req, res) => {
-  try {
-    const { name } = req.body;
+    // Options de tri
+    let orderBy = {};
+    switch (sort) {
+      case 'price_asc':
+        orderBy = { price: 'asc' };
+        break;
+      case 'price_desc':
+        orderBy = { price: 'desc' };
+        break;
+      case 'name':
+        orderBy = { name: 'asc' };
+        break;
+      case 'newest':
+      default:
+        orderBy = { createdAt: 'desc' };
+        break;
+    }
 
-    const category = await prisma.category.update({
-      where: { id: req.params.id },
-      data: { name }
+    const [products, total] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          categorieId: category.id,
+          isActive: true
+        },
+        include: {
+          boutique: {
+            select: {
+              id: true,
+              name: true,
+              address: true,
+              quartier: true,
+              logo: true
+            }
+          }
+        },
+        orderBy,
+        skip: parseInt(skip),
+        take: parseInt(limit)
+      }),
+      prisma.product.count({
+        where: {
+          categorieId: category.id,
+          isActive: true
+        }
+      })
+    ]);
+
+    res.json({
+      category: {
+        id: category.id,
+        code: category.code,
+        libelle: category.libelle
+      },
+      products,
+      pagination: {
+        page: parseInt(page),
+        limit: parseInt(limit),
+        total,
+        pages: Math.ceil(total / limit)
+      }
     });
-
-    res.json(category);
   } catch (error) {
-    console.error('Update category error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
-
-// Delete category (Admin only)
-router.delete('/:id', async (req, res) => {
-  try {
-    await prisma.category.delete({
-      where: { id: req.params.id }
-    });
-
-    res.json({ message: 'Category deleted successfully' });
-  } catch (error) {
-    console.error('Delete category error:', error);
-    res.status(500).json({ message: 'Internal server error' });
+    console.error('Get category products error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération des produits' });
   }
 });
 

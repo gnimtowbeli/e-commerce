@@ -194,7 +194,7 @@ const BoutiqueDetail = () => {
           onClick={() => navigate('/boutiques')}
           variant="outlined"
         >
-          Retour aux boutiques
+          Retour
         </Button>
         <Stack direction="row" spacing={2} alignItems="center">
           <Typography variant="body2" color="text.secondary">
@@ -225,99 +225,162 @@ const BoutiqueDetail = () => {
         </Stack>
       </Box>
 
-      <Grid container spacing={4}>
-        {/* Informations boutique */}
-        <Grid item xs={12} md={6}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Stack spacing={3}>
-                {/* Logo et nom */}
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                  <Avatar 
-                    src={boutique.logo} 
-                    sx={{ width: 80, height: 80, bgcolor: 'primary.main' }}
-                  >
-                    <Store sx={{ fontSize: 40 }} />
-                  </Avatar>
-                  <Box>
-                    <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>
-                      {boutique.name}
-                    </Typography>
-                    <Stack direction="row" spacing={1} alignItems="center">
-                      <Rating value={4.5} precision={0.1} size="small" readOnly />
-                      <Typography variant="body2" color="text.secondary">
-                        (0 avis)
-                      </Typography>
-                    </Stack>
-                  </Box>
-                </Box>
-
-                {/* Description */}
+      <Grid container spacing={3}>
+        {/* 📋 Informations boutique - 35% sur desktop, 100% sur mobile */}
+        <Grid item xs={12} md={4.2} sx={{ 
+          maxWidth: { md: '400px' },
+          width: '100%'
+        }}>
+          <Card sx={{ 
+            height: '100%', 
+            maxHeight: { md: '600px' },
+            width: '100%'
+          }}>
+            <CardContent sx={{ 
+              p: 3, 
+              height: '100%', 
+              display: 'flex', 
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}>
+              {/* Logo et nom */}
+              <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+                <Avatar 
+                  src={boutique.logo} 
+                  sx={{ width: 60, height: 60, bgcolor: 'primary.main' }}
+                >
+                  <Store sx={{ fontSize: 30 }} />
+                </Avatar>
                 <Box>
-                  <Typography variant="h6" gutterBottom>
-                    À propos
+                  <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>
+                    {boutique.name}
                   </Typography>
-                  <Typography variant="body1" color="text.secondary">
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Rating value={4.5} precision={0.1} size="small" readOnly />
+                    <Typography variant="body2" color="text.secondary">
+                      (0 avis)
+                    </Typography>
+                  </Stack>
+                </Box>
+              </Box>
+
+              {/* Description */}
+              <Box sx={{ 
+                mb: 2, 
+                flex: 1, 
+                overflow: 'hidden', 
+                display: 'flex', 
+                flexDirection: 'column' 
+              }}>
+                <Typography variant="h6" gutterBottom>
+                  À propos
+                </Typography>
+                <Box sx={{
+                  flex: 1,
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  p: 1,
+                  bgcolor: 'grey.50',
+                  borderRadius: 1,
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  '&::-webkit-scrollbar': { width: '6px' },
+                  '&::-webkit-scrollbar-track': { background: '#f1f1f1', borderRadius: '3px' },
+                  '&::-webkit-scrollbar-thumb': {
+                    background: '#c1c1c1',
+                    borderRadius: '3px',
+                    '&:hover': { background: '#a8a8a8' },
+                  },
+                }}>
+                  <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.9 }}>
                     {boutique.description || 'Aucune description disponible'}
                   </Typography>
                 </Box>
+              </Box>
 
-                {/* Spécialités */}
-                {boutique.specialties && boutique.specialties.length > 0 && (
-                  <Box>
-                    <Typography variant="h6" gutterBottom>
-                      Spécialités
-                    </Typography>
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                      {boutique.specialties.map((specialty, index) => (
-                        <Chip key={index} label={specialty} color="primary" variant="outlined" />
-                      ))}
-                    </Stack>
-                  </Box>
-                )}
-
-                {/* Informations de contact */}
-                <Box>
+              {/* Spécialités */}
+              {boutique.specialties && boutique.specialties.length > 0 && (
+                <Box sx={{ mb: 2 }}>
                   <Typography variant="h6" gutterBottom>
-                    Informations de contact
+                    Spécialités
                   </Typography>
-                  <List dense>
-                    {boutique.address && (
-                      <ListItem>
-                        <ListItemIcon>
-                          <LocationOn color="action" />
-                        </ListItemIcon>
-                        <ListItemText primary={boutique.address} />
-                      </ListItem>
-                    )}
-                    {boutique.phone && (
-                      <ListItem>
-                        <ListItemIcon>
-                          <Phone color="action" />
-                        </ListItemIcon>
-                        <ListItemText primary={boutique.phone} />
-                      </ListItem>
-                    )}
-                    {boutique.email && (
-                      <ListItem>
-                        <ListItemIcon>
-                          <Email color="action" />
-                        </ListItemIcon>
-                        <ListItemText primary={boutique.email} />
-                      </ListItem>
-                    )}
-                    {boutique.openingHours && (
-                      <ListItem>
-                        <ListItemIcon>
-                          <Schedule color="action" />
-                        </ListItemIcon>
-                        <ListItemText primary={boutique.openingHours} />
-                      </ListItem>
-                    )}
-                  </List>
+                  <Stack direction="row" spacing={1} flexWrap="wrap">
+                    {boutique.specialties.map((specialty, index) => (
+                      <Chip 
+                        key={index} 
+                        label={specialty} 
+                        color="primary" 
+                        variant="outlined"
+                        sx={{ 
+                          width: 'fit-content',
+                          maxWidth: '100%',
+                          '& .MuiChip-label': {
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                          }
+                        }}
+                      />
+                    ))}
+                  </Stack>
                 </Box>
+              )}
 
-                {/* Actions */}
+              {/* Informations de contact */}
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="h6" gutterBottom>
+                  Contact
+                </Typography>
+                <List dense>
+                  {boutique.address && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemIcon>
+                        <LocationOn color="action" sx={{ fontSize: 16 }} />
+                      </ListItemIcon>
+                      <ListItemText 
+                        primary={boutique.address} 
+                        primaryTypographyProps={{ variant: 'body2' }}
+                      />
+                    </ListItem>
+                  )}
+                  {boutique.phone && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemIcon>
+                        <Phone color="action" sx={{ fontSize: 16 }} />
+                      </ListItemIcon>
+                      <ListItemText 
+                        primary={boutique.phone} 
+                        primaryTypographyProps={{ variant: 'body2' }}
+                      />
+                    </ListItem>
+                  )}
+                  {boutique.email && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemIcon>
+                        <Email color="action" sx={{ fontSize: 16 }} />
+                      </ListItemIcon>
+                      <ListItemText 
+                        primary={boutique.email} 
+                        primaryTypographyProps={{ variant: 'body2' }}
+                      />
+                    </ListItem>
+                  )}
+                  {boutique.openingHours && (
+                    <ListItem sx={{ px: 0 }}>
+                      <ListItemIcon>
+                        <Schedule color="action" sx={{ fontSize: 16 }} />
+                      </ListItemIcon>
+                      <ListItemText 
+                        primary={boutique.openingHours} 
+                        primaryTypographyProps={{ variant: 'body2' }}
+                      />
+                    </ListItem>
+                  )}
+                </List>
+              </Box>
+
+              {/* Actions - Section fixe en bas */}
+              <Box sx={{ flexShrink: 0 }}>
                 <Stack direction="row" spacing={2}>
                   <Button
                     variant="contained"
@@ -325,7 +388,7 @@ const BoutiqueDetail = () => {
                     onClick={() => navigate('/products')}
                     sx={{ flexGrow: 1 }}
                   >
-                    Voir tous les produits
+                    Voir produits
                   </Button>
                   
                   {(boutique.whatsapp || boutique.phone || boutique.user?.phone) && (
@@ -342,146 +405,131 @@ const BoutiqueDetail = () => {
                     </Button>
                   )}
                 </Stack>
-              </Stack>
+              </Box>
             </CardContent>
           </Card>
         </Grid>
 
-        {/* Image de la boutique */}
-        <Grid item xs={12} md={6}>
-          <Card>
-            <ImageCard
-              src={boutique.logo}
-              alt={boutique.name}
-              height={400}
-              sx={{ borderRadius: 1 }}
-            />
+        {/* 🛍️ Produits de la boutique - 65% sur desktop, 100% sur mobile */}
+        <Grid item xs={12} md={7.8} sx={{ 
+          maxWidth: { md: '725px' },
+          width: '100%'
+        }}>
+          <Card sx={{ 
+            position: 'relative',
+            width: '100%',
+            height: { xs: 'auto', md: '100%' },
+            maxHeight: { md: '600px' }
+          }}>
+            <CardContent sx={{ 
+              p: 2, 
+              height: '100%', 
+              display: 'flex', 
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}>
+              <Typography variant="h5" gutterBottom sx={{ fontWeight: 700, mb: 2 }}>
+                Produits de {boutique.name}
+              </Typography>
+              
+              {/* Zone scrollable des produits */}
+              <Box sx={{
+                flex: 1,
+                overflowY: 'auto',
+                overflowX: 'hidden',
+                '&::-webkit-scrollbar': { width: '6px' },
+                '&::-webkit-scrollbar-track': { background: '#f1f1f1', borderRadius: '3px' },
+                '&::-webkit-scrollbar-thumb': {
+                  background: '#c1c1c1',
+                  borderRadius: '3px',
+                  '&:hover': { background: '#a8a8a8' },
+                },
+              }}>
+                {productsLoading ? (
+                  <Box sx={{ textAlign: 'center', py: 4 }}>
+                    <Typography variant="h6" color="text.secondary">
+                      Chargement des produits...
+                    </Typography>
+                  </Box>
+                ) : products.length === 0 ? (
+                  <Box sx={{ textAlign: 'center', py: 4 }}>
+                    <Store sx={{ fontSize: 48, color: 'text.secondary', mb: 2 }} />
+                    <Typography variant="h6" color="text.secondary" gutterBottom>
+                      Aucun produit disponible
+                    </Typography>
+                    <Typography variant="body2" color="text.secondary">
+                      Cette boutique n'a pas encore de produits en vente
+                    </Typography>
+                  </Box>
+                ) : (
+                  <Grid container spacing={2}>
+                    {products.map((product) => (
+                      <Grid item xs={6} key={product.id}>
+                        <Card 
+                          sx={{ 
+                            height: '100%',
+                            display: 'flex',
+                            flexDirection: 'column',
+                            transition: 'all 0.3s ease',
+                            cursor: 'pointer',
+                            '&:hover': {
+                              transform: 'translateY(-2px)',
+                              boxShadow: 2
+                            }
+                          }}
+                          onClick={() => handleProductClick(product.id)}
+                        >
+                          <Box sx={{ position: 'relative' }}>
+                            <ImageCard
+                              src={product.images?.[0]}
+                              alt={product.name}
+                              height={120}
+                              sx={{ borderRadius: 1 }}
+                            />
+                            {product.stockQuantity === 0 && (
+                              <Box
+                                sx={{
+                                  position: 'absolute',
+                                  top: 4,
+                                  left: 4,
+                                  bgcolor: 'error.main',
+                                  color: 'white',
+                                  px: 1,
+                                  py: 0.5,
+                                  borderRadius: 1,
+                                  fontSize: '0.7rem'
+                                }}
+                              >
+                                Rupture
+                              </Box>
+                            )}
+                          </Box>
+                          
+                          <CardContent sx={{ p: 1.5, flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
+                            <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 600, fontSize: '0.9rem' }}>
+                              {product.name}
+                            </Typography>
+                            
+                            <Box sx={{ mt: 'auto' }}>
+                              <Typography variant="h6" color="primary.main" sx={{ fontWeight: 700, fontSize: '1rem' }}>
+                                {product.price} FCFA
+                              </Typography>
+                              <Typography variant="body2" color="text.secondary" sx={{ fontSize: '0.8rem' }}>
+                                Stock: {product.stockQuantity || 0}
+                              </Typography>
+                            </Box>
+                          </CardContent>
+                        </Card>
+                      </Grid>
+                    ))}
+                  </Grid>
+                )}
+              </Box>
+            </CardContent>
           </Card>
         </Grid>
       </Grid>
 
-      {/* Produits de la boutique */}
-      <Box sx={{ mt: 6 }}>
-        <Typography variant="h4" gutterBottom sx={{ fontWeight: 700, mb: 3 }}>
-          Produits de {boutique.name}
-        </Typography>
-        
-        {productsLoading ? (
-          <Card>
-            <CardContent>
-              <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Typography variant="h6" color="text.secondary">
-                  Chargement des produits...
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        ) : products.length === 0 ? (
-          <Card>
-            <CardContent>
-              <Box sx={{ textAlign: 'center', py: 4 }}>
-                <Store sx={{ fontSize: 64, color: 'text.secondary', mb: 2 }} />
-                <Typography variant="h6" color="text.secondary" gutterBottom>
-                  Aucun produit disponible
-                </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Cette boutique n'a pas encore de produits en vente
-                </Typography>
-              </Box>
-            </CardContent>
-          </Card>
-        ) : (
-          <Grid container spacing={3}>
-            {products.map((product) => (
-              <Grid item xs={12} sm={6} lg={3} key={product.id}>
-                <Card 
-                  sx={{ 
-                    height: '100%',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    transition: 'all 0.3s ease',
-                    cursor: 'pointer',
-                    '&:hover': {
-                      transform: 'translateY(-4px)',
-                      boxShadow: 4
-                    }
-                  }}
-                  onClick={() => handleProductClick(product.id)}
-                >
-                  <Box sx={{ position: 'relative' }}>
-                    <ImageCard
-                      src={product.images?.[0]}
-                      alt={product.name}
-                      height={200}
-                    />
-                    {product.stockQuantity === 0 && (
-                      <Box
-                        sx={{
-                          position: 'absolute',
-                          top: 8,
-                          left: 8,
-                          bgcolor: 'error.main',
-                          color: 'white',
-                          px: 1,
-                          py: 0.5,
-                          borderRadius: 1,
-                          fontSize: '0.75rem'
-                        }}
-                      >
-                        Rupture
-                      </Box>
-                    )}
-                  </Box>
-                  
-                  <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                    <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
-                      {product.name}
-                    </Typography>
-                    <Typography 
-                      variant="body2" 
-                      color="text.secondary" 
-                      paragraph
-                      sx={{ 
-                        flexGrow: 1,
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        overflow: 'hidden'
-                      }}
-                    >
-                      {product.description}
-                    </Typography>
-                    
-                    <Box sx={{ mt: 'auto' }}>
-                      <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
-                        <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                          {product.price}€
-                        </Typography>
-                        <Typography variant="body2" color="text.secondary">
-                          Stock: {product.stockQuantity || 0}
-                        </Typography>
-                      </Box>
-                      
-                      <Button
-                        variant="contained"
-                        fullWidth
-                        startIcon={<ShoppingCart />}
-                        disabled={product.stockQuantity === 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleProductClick(product.id);
-                        }}
-                      >
-                        Voir détails
-                      </Button>
-                    </Box>
-                  </CardContent>
-                </Card>
-              </Grid>
-            ))}
-          </Grid>
-        )}
-      </Box>
     </Container>
   );
 };

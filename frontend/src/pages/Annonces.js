@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Container,
   Typography,
@@ -34,12 +35,17 @@ import {
   FlashOn,
   Star
 } from '@mui/icons-material';
+import annonceService from '../services/annonceService';
 
 const Annonces = () => {
+  const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [sortBy, setSortBy] = useState('newest');
   const [anchorEl, setAnchorEl] = useState(null);
+  const [ads, setAds] = useState([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   const categories = [
     { id: 'all', label: 'Toutes', count: 156 },
@@ -51,141 +57,50 @@ const Annonces = () => {
     { id: 'books', label: 'Livres', count: 10 }
   ];
 
-  const annonces = [
-    {
-      id: 1,
-      title: 'iPhone 14 Pro Max 256GB - Neuf',
-      category: 'electronics',
-      price: 899,
-      originalPrice: 1199,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Paris 15ème',
-      date: 'Il y a 2h',
-      views: 1247,
-      likes: 89,
-      seller: {
-        name: 'TechStore Pro',
-        avatar: 'TS',
-        verified: true,
-        rating: 4.8
-      },
-      description: 'iPhone 14 Pro Max 256GB en parfait état, jamais utilisé. Facture et garantie incluses.',
-      featured: true,
-      urgent: false
-    },
-    {
-      id: 2,
-      title: 'Sac Louis Vuitton Neverfull MM',
-      category: 'fashion',
-      price: 450,
-      originalPrice: 650,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Lyon 2ème',
-      date: 'Il y a 4h',
-      views: 892,
-      likes: 156,
-      seller: {
-        name: 'Fashion Hub',
-        avatar: 'FH',
-        verified: true,
-        rating: 4.6
-      },
-      description: 'Sac Louis Vuitton Neverfull MM en cuir authentique. Excellent état.',
-      featured: false,
-      urgent: true
-    },
-    {
-      id: 3,
-      title: 'Canapé 3 places en cuir',
-      category: 'home',
-      price: 1200,
-      originalPrice: 1800,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Marseille 8ème',
-      date: 'Il y a 6h',
-      views: 634,
-      likes: 42,
-      seller: {
-        name: 'Home & Garden',
-        avatar: 'HG',
-        verified: true,
-        rating: 4.7
-      },
-      description: 'Canapé 3 places en cuir marron, très confortable. Parfait état.',
-      featured: true,
-      urgent: false
-    },
-    {
-      id: 4,
-      title: 'Vélo électrique Trek Powerfly 5',
-      category: 'sports',
-      price: 2200,
-      originalPrice: 2800,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Toulouse Centre',
-      date: 'Il y a 8h',
-      views: 445,
-      likes: 67,
-      seller: {
-        name: 'SportMax',
-        avatar: 'SM',
-        verified: false,
-        rating: 4.5
-      },
-      description: 'Vélo électrique Trek Powerfly 5, 500km au compteur. Entretien récent.',
-      featured: false,
-      urgent: false
-    },
-    {
-      id: 5,
-      title: 'MacBook Pro M2 13" 512GB',
-      category: 'electronics',
-      price: 1400,
-      originalPrice: 1800,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Nice Centre',
-      date: 'Il y a 12h',
-      views: 1123,
-      likes: 134,
-      seller: {
-        name: 'TechStore Pro',
-        avatar: 'TS',
-        verified: true,
-        rating: 4.8
-      },
-      description: 'MacBook Pro M2 13" avec 512GB SSD. Utilisé 6 mois, excellent état.',
-      featured: true,
-      urgent: false
-    },
-    {
-      id: 6,
-      title: 'Montre Rolex Submariner',
-      category: 'fashion',
-      price: 8500,
-      originalPrice: 12000,
-      image: 'https://via.placeholder.com/400x300',
-      location: 'Cannes',
-      date: 'Il y a 1j',
-      views: 2341,
-      likes: 289,
-      seller: {
-        name: 'Luxury Time',
-        avatar: 'LT',
-        verified: true,
-        rating: 4.9
-      },
-      description: 'Montre Rolex Submariner authentique avec certificat. Collection privée.',
-      featured: false,
-      urgent: true
+  // Fonction pour charger les annonces
+  const loadAds = async () => {
+    try {
+      setLoading(true);
+      setError('');
+      console.log('Loading ads...');
+      const data = await annonceService.getAds({ 
+        limit: 50 
+      });
+      console.log('Ads loaded:', data);
+      setAds(data.ads || []);
+    } catch (err) {
+      setError('Erreur lors du chargement des annonces');
+      console.error('Error loading ads:', err);
+      console.error('Error details:', err.response?.data || err.message);
+    } finally {
+      setLoading(false);
     }
-  ];
+  };
 
-  const filteredAnnonces = annonces.filter(annonce => {
-    const matchesSearch = annonce.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         annonce.description.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'all' || annonce.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  // Charger les annonces au montage du composant
+  useEffect(() => {
+    loadAds();
+  }, []);
+
+  // Fonction pour filtrer et trier les annonces
+  const getFilteredAnnonces = () => {
+    let filtered = ads.filter(ad => ad.isActive);
+    
+    // Filtrage par recherche
+    if (searchQuery) {
+      filtered = filtered.filter(ad => 
+        ad.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        (ad.description && ad.description.toLowerCase().includes(searchQuery.toLowerCase()))
+      );
+    }
+    
+    // Tri par ordre décroissant (plus récent en premier)
+    filtered.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    
+    return filtered;
+  };
+
+  const filteredAnnonces = getFilteredAnnonces();
 
   const handleMenuClick = (event) => {
     setAnchorEl(event.currentTarget);
@@ -254,8 +169,29 @@ const Annonces = () => {
       </Box>
 
       {/* Annonces Grid */}
-      <Grid container spacing={4}>
-        {filteredAnnonces.map((annonce) => (
+      <Grid container spacing={4} sx={{display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gridAutoRows: '1fr'}}>
+        {loading ? (
+          <Grid item xs={12}>
+            <Typography variant="h6" textAlign="center" sx={{ py: 4 }}>
+              Chargement des annonces...
+            </Typography>
+          </Grid>
+        ) : error ? (
+          <Grid item xs={12}>
+            <Typography variant="h6" color="error" textAlign="center" sx={{ py: 4 }}>
+              {error}
+            </Typography>
+          </Grid>
+        ) : filteredAnnonces.length === 0 ? (
+          <Grid item xs={12}>
+            <Typography variant="h6" textAlign="center" sx={{ py: 4 }}>
+              Aucune annonce trouvée
+            </Typography>
+          </Grid>
+        ) : (
+          filteredAnnonces.map((annonce) => (
           <Grid item xs={12} sm={6} md={4} key={annonce.id}>
             <Card 
               sx={{ 
@@ -273,9 +209,10 @@ const Annonces = () => {
                 <CardMedia
                   component="img"
                   height="200"
-                  image={annonce.image}
+                     image={annonce.imageUrl}
                   alt={annonce.title}
-                  sx={{ objectFit: 'cover' }}
+                     sx={{ objectFit: 'cover', cursor: 'pointer' }}
+                     onClick={() => navigate(`/annonces/${annonce.id}`)}
                 />
                 <Box
                   sx={{
@@ -286,19 +223,10 @@ const Annonces = () => {
                     gap: 1
                   }}
                 >
-                  {annonce.featured && (
+                  {annonce.isActive && (
                     <Chip 
-                      icon={<Star />} 
-                      label="Featured" 
-                      color="primary" 
-                      size="small" 
-                    />
-                  )}
-                  {annonce.urgent && (
-                    <Chip 
-                      icon={<FlashOn />} 
-                      label="Urgent" 
-                      color="error" 
+                      label="Active" 
+                      color="success" 
                       size="small" 
                     />
                   )}
@@ -352,10 +280,20 @@ const Annonces = () => {
               </Box>
 
               <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column' }}>
-                <Typography variant="h6" gutterBottom sx={{ fontWeight: 600 }}>
+                 <Typography 
+                   variant="h6" 
+                   gutterBottom 
+                   sx={{ 
+                     fontWeight: 600, 
+                     cursor: 'pointer',
+                     '&:hover': { color: 'primary.main' }
+                   }}
+                   onClick={() => navigate(`/annonces/${annonce.id}`)}
+                 >
                   {annonce.title}
                 </Typography>
                 
+                {annonce.description && (
                 <Typography 
                   variant="body2" 
                   color="text.secondary" 
@@ -370,71 +308,43 @@ const Annonces = () => {
                 >
                   {annonce.description}
                 </Typography>
-
-                <Box sx={{ mb: 2 }}>
-                  <Stack direction="row" alignItems="center" spacing={1}>
-                    <Avatar sx={{ width: 24, height: 24, fontSize: '0.75rem' }}>
-                      {annonce.seller.avatar}
-                    </Avatar>
-                    <Typography variant="body2" sx={{ flexGrow: 1 }}>
-                      {annonce.seller.name}
-                    </Typography>
-                    {annonce.seller.verified && (
-                      <Chip label="Vérifié" color="success" size="small" />
-                    )}
-                  </Stack>
-                </Box>
+                )}
 
                 <Stack direction="row" alignItems="center" spacing={2} sx={{ mb: 2 }}>
-                  <Box>
-                    <Typography variant="h5" color="primary.main" sx={{ fontWeight: 700 }}>
-                      {annonce.price}€
-                    </Typography>
-                    {annonce.originalPrice && (
-                      <Typography variant="body2" color="text.secondary" sx={{ textDecoration: 'line-through' }}>
-                        {annonce.originalPrice}€
-                      </Typography>
-                    )}
-                  </Box>
                   <Box sx={{ flexGrow: 1 }}>
-                    <Stack direction="row" alignItems="center" spacing={1}>
-                      <LocationOn sx={{ fontSize: 16, color: 'text.secondary' }} />
-                      <Typography variant="body2" color="text.secondary">
-                        {annonce.location}
-                      </Typography>
-                    </Stack>
                     <Stack direction="row" alignItems="center" spacing={1}>
                       <Schedule sx={{ fontSize: 16, color: 'text.secondary' }} />
                       <Typography variant="body2" color="text.secondary">
-                        {annonce.date}
+                        {new Date(annonce.createdAt).toLocaleDateString()}
                       </Typography>
                     </Stack>
+                    {annonce.targetUrl && (
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                        <Typography variant="body2" color="primary">
+                          <a href={annonce.targetUrl} target="_blank" rel="noopener noreferrer" style={{ textDecoration: 'none' }}>
+                            Voir l'annonce
+                          </a>
+                      </Typography>
+                    </Stack>
+                    )}
                   </Box>
                 </Stack>
 
-                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <Stack direction="row" spacing={2}>
-                    <Stack direction="row" alignItems="center" spacing={0.5}>
-                      <Visibility sx={{ fontSize: 16, color: 'text.secondary' }} />
-                      <Typography variant="body2" color="text.secondary">
-                        {annonce.views}
-                      </Typography>
-                    </Stack>
-                    <Stack direction="row" alignItems="center" spacing={0.5}>
-                      <Favorite sx={{ fontSize: 16, color: 'text.secondary' }} />
-                      <Typography variant="body2" color="text.secondary">
-                        {annonce.likes}
-                      </Typography>
-                    </Stack>
-                  </Stack>
-                  <Button variant="contained" size="small">
-                    Voir détails
+                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mt: 2 }}>
+                   <Button 
+                     variant="contained" 
+                     size="small" 
+                     fullWidth
+                     onClick={() => navigate(`/annonces/${annonce.id}`)}
+                   >
+                     Voir l'annonce
                   </Button>
                 </Box>
               </CardContent>
             </Card>
           </Grid>
-        ))}
+          ))
+        )}
       </Grid>
 
       {filteredAnnonces.length === 0 && (

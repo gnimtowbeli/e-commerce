@@ -40,7 +40,7 @@ const boutiqueService = {
   getBoutiqueProducts: async (boutiqueId) => {
     try {
       const response = await api.get('/products', {
-        params: { boutiqueId, isActive: true }
+        params: { boutiqueId }
       });
       return response.data;
     } catch (error) {
@@ -62,7 +62,7 @@ const boutiqueService = {
   },
   
   // Créer une nouvelle boutique
-  createBoutique: async (data) => {
+  createBoutique: async (idUser,data) => {
     try{
       console.log(" data data data :", data)
       const response = await api.post('/boutiques', data);
@@ -115,6 +115,25 @@ deleteBoutique: async (id) => {
       return response.data;
     } catch (error) {
       console.error('Erreur lors de la récupération des boutiques du vendeur:', error);
+      throw error;
+    }
+  },
+  
+
+  // Récupérer les statistiques complètes d'un vendeur (nombre + détails)
+  getVendorStats: async (vendorId) => {
+    try {
+      const [countResponse, boutiquesResponse] = await Promise.all([
+        api.get(`/boutiques/count/${vendorId}`),
+        api.get(`/boutiques/vendor/${vendorId}`)
+      ]);
+      
+      return {
+        count: countResponse.data.boutiqueCount,
+        boutiques: boutiquesResponse.data.boutiques
+      };
+    } catch (error) {
+      console.error('Erreur lors de la récupération des statistiques du vendeur:', error);
       throw error;
     }
   },

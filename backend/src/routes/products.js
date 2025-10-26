@@ -10,11 +10,15 @@ router.get('/', async (req, res) => {
   try {
     console.log('Get all products request received');
     const { page = 1, limit = 10, category, search, isActive, boutiqueId, validationStatus } = req.query;
+    console.log('Query params:', { page, limit, category, search, isActive, boutiqueId, validationStatus });
     const skip = (page - 1) * limit;
 
-    const where = {
-      isActive: isActive !== 'false' // Par défaut, afficher seulement les produits actifs
-    };
+    const where = {};
+    
+    // Filtrer par isActive seulement si le paramètre est fourni
+    if (isActive !== undefined) {
+      where.isActive = isActive !== 'false';
+    }
     
     if (category) {
       where.category = category;
@@ -32,6 +36,8 @@ router.get('/', async (req, res) => {
       where.validationStatus = validationStatus;
     }
 
+    console.log('Where clause:', where);
+
     const products = await prisma.product.findMany({
       where,
       include: {
@@ -46,6 +52,13 @@ router.get('/', async (req, res) => {
                 phone: true
               }
             }
+          }
+        },
+        categorie: {
+          select: {
+            id: true,
+            libelle: true,
+            code: true
           }
         }
       },
@@ -108,8 +121,9 @@ router.get('/:id', async (req, res) => {
 
 // Create product (Vendor only)
 router.post('/', authenticateToken, async (req, res) => {
+  console.log('Create product request received route');
   try {
-    const { name, description, price, stockQuantity, images, category, boutiqueId } = req.body;
+    const { name, description, price, stockQuantity, images, categorieId, boutiqueId } = req.body;
 
     // Vérifier que l'utilisateur est un vendeur ou admin
     if (req.user.role !== 'VENDOR' && req.user.role !== 'ADMIN') {
@@ -127,12 +141,30 @@ router.post('/', authenticateToken, async (req, res) => {
       }
     }
 
+    // Vérifier que la boutique est active (pour tous les utilisateurs)
+    if (boutiqueId) {
+      const boutique = await prisma.boutique.findUnique({
+        where: { id: boutiqueId },
+        select: { isActive: true, name: true }
+      });
+      
+      if (!boutique) {
+        return res.status(404).json({ message: 'Boutique non trouvée.' });
+      }
+      
+      if (!boutique.isActive) {
+        return res.status(403).json({ 
+          message: `Impossible d'ajouter des produits à la boutique "${boutique.name}" car elle est inactive. Veuillez d'abord activer la boutique.` 
+        });
+      }
+    }
+
     // Vérifier les limites d'abonnement pour les vendeurs (TEMPORAIREMENT DÉSACTIVÉ)
     console.log('=== VÉRIFICATION DES LIMITES DÉSACTIVÉE ===');
     console.log('Vendeur ID:', req.user.userId);
     console.log('Boutique ID:', boutiqueId);
     console.log('Rôle utilisateur:', req.user.role);
-    console.log('⚠️ ATTENTION: Vérification des limites désactivée pour debug');
+    console.log(' ATTENTION: Vérification des limites désactivée pour debug');
     
     // TODO: Réactiver la vérification des limites après résolution du problème
     /*
@@ -183,10 +215,10 @@ router.post('/', authenticateToken, async (req, res) => {
         price: parseFloat(price),
         stockQuantity: parseInt(stockQuantity || 0),
         images: images || [],
-        category,
+        categorieId,
         boutiqueId,
-        isActive: true, // Tous les produits sont actifs par défaut
-        isAvailable: true // Tous les produits sont disponibles par défaut
+        isActive: false, 
+        isAvailable: false 
       },
       include: {
         boutique: {
@@ -197,6 +229,13 @@ router.post('/', authenticateToken, async (req, res) => {
                 name: true
               }
             }
+          }
+        },
+        categorie: {
+          select: {
+            id: true,
+            libelle: true,
+            code: true
           }
         }
       }
@@ -212,7 +251,7 @@ router.post('/', authenticateToken, async (req, res) => {
 // Update product (Vendor only)
 router.put('/:id', authenticateToken, async (req, res) => {
   try {
-    const { name, description, price, stockQuantity, images, category, boutiqueId, isActive, isAvailable } = req.body;
+    const { name, description, price, stockQuantity, images, categorieId, boutiqueId, isActive, isAvailable } = req.body;
 
     // Vérifier que le produit appartient au vendeur ou que l'utilisateur est admin
     const existingProduct = await prisma.product.findUnique({
@@ -242,7 +281,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
         price: parseFloat(price),
         stockQuantity: parseInt(stockQuantity || 0),
         images: images || [],
-        category,
+        categorieId,
         boutiqueId,
         isActive,
         isAvailable
@@ -260,7 +299,7 @@ router.put('/:id', authenticateToken, async (req, res) => {
         }
       }
     });
-
+    console.log('product update :', product);
     res.json(product);
   } catch (error) {
     console.error('Update product error:', error);
@@ -301,8 +340,5 @@ router.delete('/:id', authenticateToken, async (req, res) => {
     res.status(500).json({ message: 'Erreur lors de la suppression du produit' });
   }
 });
-
-
-
 
 module.exports = router;

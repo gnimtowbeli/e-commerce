@@ -55,12 +55,15 @@ import { useAuth } from '../context/AuthContext';
 import { adminService } from '../services/adminService';
 import { productService } from '../services/productService';
 import { subscriptionService } from '../services/subscriptionService';
+import categorieService from '../services/categorieService';
 import UserModal from '../components/admin/UserModal';
 import BoutiqueModal from '../components/admin/BoutiqueModal';
 import ProductModal from '../components/admin/ProductModal';
 import SubscriptionPlanModal from '../components/admin/SubscriptionPlanModal';
 import SubscriptionModal from '../components/admin/SubscriptionModal';
 import ConfirmationModal from '../components/admin/ConfirmationModal';
+import AdModal from '../components/admin/AdModal';
+import CategoryModal from '../components/admin/CategoryModal';
 import Notification from '../components/Notification';
 
 const Admin = () => {
@@ -72,6 +75,8 @@ const Admin = () => {
   const [products, setProducts] = useState([]);
   const [subscriptionPlans, setSubscriptionPlans] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
+  const [ads, setAds] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
 
   // États pour les notifications
@@ -126,6 +131,10 @@ const Admin = () => {
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
   const [selectedSubscriptionPlan, setSelectedSubscriptionPlan] = useState(null);
   const [selectedSubscription, setSelectedSubscription] = useState(null);
+  const [categoryModalOpen, setCategoryModalOpen] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState(null);
+  const [togglingCategories, setTogglingCategories] = useState(new Set());
+  const [localCategoryStatuses, setLocalCategoryStatuses] = useState(new Map());
   
   // États pour le modal de confirmation
   const [confirmationModalOpen, setConfirmationModalOpen] = useState(false);
@@ -165,15 +174,30 @@ const Admin = () => {
 
   // Fonction pour confirmer l'action
   const handleConfirmAction = async () => {
-    if (confirmationData.onConfirm) {
-      setConfirmationData(prev => ({ ...prev, loading: true }));
-      try {
+    setConfirmationData(prev => ({ ...prev, loading: true }));
+    
+    try {
+      if (confirmationData.action === 'deleteCategory') {
+        await categorieService.deleteCategory(confirmationData.data.id);
+        showNotification(`Catégorie "${confirmationData.data.name}" supprimée avec succès`);
+        // Recharger l'onglet actuel si c'est l'onglet catégories
+        if (activeTab === 7) {
+          loadCategories(true);
+        }
+      } else if (confirmationData.onConfirm) {
+        // Gestion des autres actions existantes
         await confirmationData.onConfirm();
-        closeConfirmationModal();
-      } catch (error) {
-        setConfirmationData(prev => ({ ...prev, loading: false }));
-        // L'erreur sera gérée par la fonction appelante
       }
+      
+      closeConfirmationModal();
+    } catch (error) {
+      console.error('Erreur lors de la confirmation:', error);
+      showNotification(
+        error.response?.data?.message || 'Erreur lors de la suppression de la catégorie',
+        'error'
+      );
+    } finally {
+      setConfirmationData(prev => ({ ...prev, loading: false }));
     }
   };
 
@@ -297,6 +321,8 @@ const Admin = () => {
       loadSubscriptionPlans();
     } else if (activeTab === 4) {
       loadSubscriptions();
+    } else if (activeTab === 7) {
+      loadCategories(true);
     }
   };
 
@@ -452,6 +478,22 @@ const Admin = () => {
     }
   };
 
+  const loadCategories = async (clearLocalStatuses = false) => {
+    try {
+      setLoading(true);
+      const data = await categorieService.getAllCategories();
+      setCategories(data);
+      // Nettoyer l'état local des statuts seulement si demandé
+      if (clearLocalStatuses) {
+        setLocalCategoryStatuses(new Map());
+      }
+    } catch (err) {
+      showNotification('Erreur lors du chargement des catégories', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const toggleUserStatus = async (userId, isBlocked) => {
     try {
       await adminService.blockUser(userId, isBlocked);
@@ -504,6 +546,8 @@ const Admin = () => {
       loadSubscriptionPlans();
     } else if (activeTab === 4) {
       loadSubscriptions();
+    } else if (activeTab === 7) {
+      loadCategories(true);
     }
   }, [activeTab]);
 
@@ -596,6 +640,7 @@ const Admin = () => {
             <Tab label="Produits" />
             <Tab label="Formules d'Abonnement" />
             <Tab label="Abonnements" />
+            <Tab label="Annonces" />
             <Tab label="Commandes" />
             <Tab label="Catégories" />
             <Tab label="Promotions" />
@@ -1555,6 +1600,155 @@ const Admin = () => {
             }
           />
         </TabPanel>
+
+        {/* Onglet Catégories */}
+        <TabPanel value={activeTab} index={7}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Box>
+              <Typography variant="h6">Gestion des Catégories</Typography>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => {
+                setSelectedCategory(null);
+                setCategoryModalOpen(true);
+              }}
+            >
+              Ajouter une catégorie
+            </Button>
+          </Box>
+
+          <TableContainer>
+            <Table>
+              <TableHead>
+                <TableRow>
+                  <TableCell>Code</TableCell>
+                  <TableCell>Libellé</TableCell>
+                  <TableCell>Statut</TableCell>
+                 {/* <TableCell>Nombre de produits</TableCell> */}
+                  <TableCell>Actions</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {categories.map((category) => (
+                  <TableRow key={category.id}>
+                    <TableCell>
+                      <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
+                        {category.code}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2">
+                        {category.libelle}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Switch
+                          checked={localCategoryStatuses.get(category.id) ?? category.statut}
+                          disabled={togglingCategories.has(category.id)}
+                          onChange={async () => {
+                            const currentStatus = localCategoryStatuses.get(category.id) ?? category.statut;
+                            const newStatus = !currentStatus;
+                            const actionText = newStatus ? 'activée' : 'désactivée';
+                            
+                            // Mettre à jour l'état local immédiatement
+                            setLocalCategoryStatuses(prev => new Map(prev).set(category.id, newStatus));
+                            
+                            // Ajouter la catégorie à l'état de chargement
+                            setTogglingCategories(prev => new Set(prev).add(category.id));
+                            
+                            try {
+                              const response = await categorieService.toggleCategoryStatus(category.id);
+                              showNotification(
+                                `Catégorie "${category.libelle}" ${actionText} avec succès`
+                              );
+                              // Mettre à jour l'état local avec la réponse de l'API
+                              setLocalCategoryStatuses(prev => {
+                                const newMap = new Map(prev);
+                                newMap.set(category.id, response.category.statut);
+                                return newMap;
+                              });
+                            } catch (error) {
+                              console.error('Erreur lors du changement de statut:', error);
+                              showNotification(
+                                error.response?.data?.message || 'Erreur lors de la modification du statut',
+                                'error'
+                              );
+                              // Revenir à l'état précédent en cas d'erreur
+                              setLocalCategoryStatuses(prev => {
+                                const newMap = new Map(prev);
+                                newMap.delete(category.id);
+                                return newMap;
+                              });
+                            } finally {
+                              // Retirer la catégorie de l'état de chargement
+                              setTogglingCategories(prev => {
+                                const newSet = new Set(prev);
+                                newSet.delete(category.id);
+                                return newSet;
+                              });
+                            }
+                          }}
+                          color="primary"
+                          size="small"
+                        />
+                        <Chip
+                          label={(localCategoryStatuses.get(category.id) ?? category.statut) ? 'Actif' : 'Inactif'}
+                          color={(localCategoryStatuses.get(category.id) ?? category.statut) ? 'success' : 'default'}
+                          size="small"
+                          variant="outlined"
+                        />
+                      </Box>
+                    </TableCell>
+                    {/*<TableCell>
+                      <Typography variant="body2">
+                        {category._count?.products || 0} produit(s)
+                      </Typography>
+                    </TableCell>*/}
+                    <TableCell>
+                      <Box sx={{ display: 'flex', gap: 1 }}>
+                        <IconButton
+                          size="small"
+                          onClick={() => {
+                            setSelectedCategory(category);
+                            setCategoryModalOpen(true);
+                          }}
+                        >
+                          <Edit />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          onClick={() => {
+                            setConfirmationData({
+                              title: 'Supprimer la catégorie',
+                              message: `Êtes-vous sûr de vouloir supprimer la catégorie "${category.libelle}" ? Cette action est irréversible.`,
+                              action: 'deleteCategory',
+                              data: { id: category.id, name: category.libelle },
+                              loading: false
+                            });
+                            setConfirmationModalOpen(true);
+                          }}
+                        >
+                          <Delete />
+                        </IconButton>
+                      </Box>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </TableContainer>
+
+          {categories.length === 0 && !loading && (
+            <Box sx={{ textAlign: 'center', py: 4 }}>
+              <Typography variant="body1" color="text.secondary">
+                Aucune catégorie trouvée
+              </Typography>
+            </Box>
+          )}
+        </TabPanel>
       </Paper>
 
       {/* Modales */}
@@ -1636,6 +1830,23 @@ const Admin = () => {
           }
         }}
         subscription={selectedSubscription}
+      />
+
+      {/* Modal de catégorie */}
+      <CategoryModal
+        open={categoryModalOpen}
+        onClose={() => {
+          setCategoryModalOpen(false);
+          setSelectedCategory(null);
+        }}
+        onSuccess={(message) => {
+          showNotification(message);
+          // Recharger l'onglet actuel si c'est l'onglet catégories
+          if (activeTab === 7) {
+            loadCategories(true);
+          }
+        }}
+        category={selectedCategory}
       />
 
       {/* Modal de confirmation */}

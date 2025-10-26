@@ -1,9 +1,11 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import { ThemeProvider, createTheme } from '@mui/material/styles';
+import { Box } from '@mui/material';
 import CssBaseline from '@mui/material/CssBaseline';
 import { AuthProvider } from './context/AuthContext';
 import Navbar from './components/Navbar';
+import Footer from './components/Footer';
 import Home from './pages/Home';
 import Login from './pages/Login';
 import Register from './pages/Register';
@@ -16,6 +18,7 @@ import Boutiques from './pages/Boutiques';
 import BoutiqueDetail from './pages/BoutiqueDetail';
 import VIP from './pages/VIP';
 import Annonces from './pages/Annonces';
+import AnnonceDetails from './pages/AnnonceDetails';
 import Contact from './pages/Contact';
 import Admin from './pages/Admin';
 import Vendeur from './pages/Vendeur';
@@ -109,54 +112,58 @@ function App() {
       <CssBaseline />
       <AuthProvider>
         <Router>
-    <div className="App">
+          <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
             <Navbar />
-            <Routes>
-              <Route path="/" element={<Home />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/products" element={<Products />} />
-              <Route path="/products/:id" element={<ProductDetail />} />
-              <Route path="/services" element={<Services />} />
-              <Route path="/boutiques" element={<Boutiques />} />
-              <Route path="/boutiques/:id" element={<BoutiqueDetail />} />
-              <Route path="/vip" element={<VIP />} />
-              <Route path="/annonces" element={<Annonces />} />
-              <Route path="/contact" element={<Contact />} />
-              <Route 
-                path="/cart" 
-                element={
-                  <ProtectedRoute>
-                    <Cart />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="/profile" 
-                element={
-                  <ProtectedRoute>
-                    <Profile />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="/admin" 
-                element={
-                  <ProtectedRoute>
-                    <Admin />
-                  </ProtectedRoute>
-                } 
-              />
-              <Route 
-                path="/vendeur" 
-                element={
-                  <ProtectedRoute>
-                    <Vendeur />
-                  </ProtectedRoute>
-                } 
-              />
-            </Routes>
-    </div>
+            <Box component="main" sx={{ flexGrow: 1 }}>
+              <Routes>
+                <Route path="/" element={<Home />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/products" element={<Products />} />
+                <Route path="/products/:id" element={<ProductDetail />} />
+                <Route path="/services" element={<Services />} />
+                <Route path="/boutiques" element={<Boutiques />} />
+                <Route path="/boutiques/:id" element={<BoutiqueDetail />} />
+                <Route path="/vip" element={<VIP />} />
+                <Route path="/annonces" element={<Annonces />} />
+                <Route path="/annonces/:id" element={<AnnonceDetails />} />
+                <Route path="/contact" element={<Contact />} />
+                <Route 
+                  path="/cart" 
+                  element={
+                    <ProtectedRoute>
+                      <Cart />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/profile" 
+                  element={
+                    <ProtectedRoute>
+                      <Profile />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/admin" 
+                  element={
+                    <ProtectedRoute>
+                      <Admin />
+                    </ProtectedRoute>
+                  } 
+                />
+                <Route 
+                  path="/vendeur" 
+                  element={
+                    <ProtectedRoute>
+                      <Vendeur />
+                    </ProtectedRoute>
+                  } 
+                />
+              </Routes>
+            </Box>
+            <Footer />
+          </Box>
         </Router>
       </AuthProvider>
     </ThemeProvider>

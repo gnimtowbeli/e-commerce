@@ -9,7 +9,7 @@ datasource db {
 
 model User {
   id            String   @id @default(cuid())
-  name          String   @db.VarChar(30)
+  name          String
   email         String?  @unique
   phone         String?  @unique
   passwordHash  String
@@ -100,14 +100,16 @@ model Product {
   images        String[]
   stockQuantity Int?      @default(0)
   boutiqueId    String
+  categorieId   String?
   isAvailable   Boolean?  @default(true)
   isActive      Boolean?  @default(true)
   createdAt     DateTime? @default(now())
   updatedAt     DateTime? @default(now())
 
   // Relations
-  boutique Boutique @relation(fields: [boutiqueId], references: [id], onDelete: Cascade)
-  reviews  Review[]
+  boutique  Boutique  @relation(fields: [boutiqueId], references: [id], onDelete: Cascade)
+  categorie Categorie? @relation(fields: [categorieId], references: [id], onDelete: SetNull)
+  reviews   Review[]
 
   @@map("products")
 }
@@ -164,6 +166,20 @@ model Ad {
   @@map("ads")
 }
 
+model Categorie {
+  id        String         @id @default(cuid())
+  code      String         @unique
+  libelle   String
+  statut    StatutCategorie @default(ACTIF)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+
+  // Relations
+  products Product[]
+
+  @@map("categories")
+}
+
 enum UserRole {
   ADMIN
   VENDOR
@@ -175,5 +191,11 @@ enum SecuritySeverity {
   MEDIUM
   HIGH
   CRITICAL
+}
+
+enum StatutCategorie {
+  ACTIF
+  INACTIF
+  SUPPRIME
 }
 

@@ -2,6 +2,23 @@ const express = require('express');
 const cors = require('cors');
 const dotenv = require('dotenv');
 
+// Load environment variables
+dotenv.config();
+
+// Configuration de la base de données PostgreSQL "assime"
+if (!process.env.DATABASE_URL) {
+  console.log('❌ DATABASE_URL non définie. Veuillez créer un fichier .env avec vos identifiants PostgreSQL');
+  console.log('📝 Exemple de .env :');
+  console.log('DATABASE_URL="postgresql://username:password@localhost:5432/assime"');
+  console.log('JWT_SECRET="your-super-secret-jwt-key-here"');
+  process.exit(1);
+}
+
+if (!process.env.JWT_SECRET) {
+  process.env.JWT_SECRET = "your-super-secret-jwt-key-here-change-this-in-production";
+  console.log('🔧 JWT_SECRET défini avec la valeur par défaut');
+}
+
 // Import routes
 const authRoutes = require('./routes/auth');
 const productRoutes = require('./routes/products');
@@ -12,9 +29,6 @@ const userRoutes = require('./routes/users');
 const boutiqueRoutes = require('./routes/boutiques');
 const adminRoutes = require('./routes/admin');
 const annonceRoutes = require('./routes/annonces');
-
-// Load environment variables
-dotenv.config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;

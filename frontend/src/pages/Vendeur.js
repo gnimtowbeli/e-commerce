@@ -1,14 +1,14 @@
 // Import des dépendances React et Material-UI
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Container, Typography, Box, Tabs, Tab, Card, CardContent, Button, Stack,
-  Grid, Avatar, Chip, IconButton, Dialog, DialogTitle, DialogContent,
+  Grid, Avatar, Chip, Dialog, DialogTitle, DialogContent,
   DialogActions, TextField, FormControl, InputLabel, Select, MenuItem,
-  Switch, FormControlLabel, Alert, CircularProgress, Divider, Tooltip
+  Switch, FormControlLabel, Alert, CircularProgress, Tooltip
 } from '@mui/material';
 import {
-  Store, Add, Edit, PhotoCamera, Person, Business, Inventory,
-  Dashboard, Settings, Visibility, VisibilityOff,
+  Store, Add, Edit, PhotoCamera, Person, Inventory,
+  Visibility, VisibilityOff,
   Delete
 } from '@mui/icons-material';
 
@@ -17,6 +17,7 @@ import { useAuth } from '../context/AuthContext';
 import boutiqueService from '../services/boutiqueService';
 import { productService } from '../services/productService';
 import userService from '../services/userService';
+import categorieService from '../services/categorieService';
 import Notification from '../components/Notification';
 import ConfirmationModal from '../components/admin/ConfirmationModal';
 
@@ -31,7 +32,6 @@ const Vendeur = () => {
   // États pour la navigation et l'interface
   const [tabValue, setTabValue] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [notification, setNotification] = useState({ message: '', type: 'success' });
 
   // États pour la gestion des boutiques
@@ -39,7 +39,6 @@ const Vendeur = () => {
   const [boutiques, setBoutiques] = useState([]); // Liste de toutes les boutiques
   const [boutiqueCount, setBoutiqueCount] = useState(0); // Nombre de boutiques
   const [selectedBoutique, setSelectedBoutique] = useState(null); // Boutique sélectionnée
-  const [selectedBoutiqueProducts, setSelectedBoutiqueProducts] = useState([]); // Produits de la boutique sélectionnée
   
   // États pour les modales de boutique
   const [boutiqueModalOpen, setBoutiqueModalOpen] = useState(false); // Modale de modification
@@ -65,6 +64,8 @@ const Vendeur = () => {
   const [products, setProducts] = useState([]); // Liste des produits
   const [productModalOpen, setProductModalOpen] = useState(false); // Modale de produit
   const [selectedProduct, setSelectedProduct] = useState(null); // Produit sélectionné
+  const [categories, setCategories] = useState([]); // Liste des catégories actives
+  const [loadingCategories, setLoadingCategories] = useState(false); // État de chargement des catégories
   
   // Données du formulaire de produit
   const [productFormData, setProductFormData] = useState({
@@ -72,8 +73,9 @@ const Vendeur = () => {
     description: '',
     price: '',
     stock: '',
-    category: '',
+    categorieId: '',
     images: [],
+    boutiqueId: '',
     isActive: true
   });
 
@@ -135,21 +137,6 @@ const Vendeur = () => {
 
 
 
-  /**
-   * Compte le nombre de boutiques d'un vendeur
-   * @returns {Promise<number>} Nombre de boutiques
-   */
-  const countBoutiqueByVendorId = async () => {
-    const response = await boutiqueService.countBoutiqueByVendorId(user.id);
-    return response.boutiqueCount;
-  }
-
-  // Effet pour charger les données au montage du composant
-  useEffect(() => {
-    if (user?.role === 'VENDOR' || user?.role === 'ADMIN') {
-      loadVendeurData();
-    }
-  }, [user]);
 
   /**
    * Charge toutes les données nécessaires pour le vendeur
@@ -158,19 +145,16 @@ const Vendeur = () => {
    * - Charge les produits de la première boutique
    * - Initialise les données du profil
    */
-  const loadVendeurData = async () => {
+  const loadVendeurData = useCallback(async () => {
     try {
       setLoading(true);
-      setError(null);
-
-      // Compter les boutiques du vendeur
-      const countData = await boutiqueService.countBoutiqueByVendorId(user.id);
-      console.log('Count data:', countData);
-      setBoutiqueCount(countData.boutiqueCount || 0);
 
       // Charger toutes les boutiques du vendeur
       const vendorBoutiquesData = await boutiqueService.getBoutiquesByVendorId(user.id);
       setBoutiques(vendorBoutiquesData.boutiques || []);
+      
+      // Mettre à jour le compteur de boutiques
+      setBoutiqueCount(vendorBoutiquesData.boutiques?.length || 0);
 
       // Charger la première boutique comme boutique principale (pour compatibilité)
       const userBoutique = vendorBoutiquesData.boutiques?.[0];
@@ -179,7 +163,9 @@ const Vendeur = () => {
         setBoutique(userBoutique);
         
         // Charger les produits de la boutique principale
+        console.log('Chargement des produits pour la boutique:', userBoutique.id);
         const productsData = await boutiqueService.getBoutiqueProducts(userBoutique.id);
+        console.log('Produits récupérés:', productsData);
         setProducts(productsData.products || []);
       }
 
@@ -193,11 +179,34 @@ const Vendeur = () => {
 
     } catch (err) {
       console.error('Erreur lors du chargement des données:', err);
-      setError('Erreur lors du chargement des données');
+      showNotification('Erreur lors du chargement des données', 'error');
     } finally {
       setLoading(false);
     }
+  }, [user]);
+
+  // Fonction pour charger les catégories actives
+  const loadCategories = async () => {
+    try {
+      setLoadingCategories(true);
+      const categoriesData = await categorieService.getCategories();
+      console.log('Categories loaded:', categoriesData);
+      setCategories(categoriesData);
+    } catch (err) {
+      console.error('Erreur lors du chargement des catégories:', err);
+      showNotification('Erreur lors du chargement des catégories', 'error');
+    } finally {
+      setLoadingCategories(false);
+    }
   };
+
+  // Effet pour charger les données au montage du composant
+  useEffect(() => {
+    if (user?.role === 'VENDOR' || user?.role === 'ADMIN') {
+      loadVendeurData();
+      loadCategories();
+    }
+  }, [user, loadVendeurData]);
 
   /**
    * Gère le changement d'onglet
@@ -266,10 +275,9 @@ const Vendeur = () => {
        setSelectedBoutique(boutiqueToSelect);
        setBoutique(boutiqueToSelect);
        
-       // Charger les produits de la boutique sélectionnée
-       const productsData = await boutiqueService.getBoutiqueProducts(boutiqueToSelect.id);
-       setSelectedBoutiqueProducts(productsData.products || []);
-       setProducts(productsData.products || []);
+      // Charger les produits de la boutique sélectionnée
+      const productsData = await boutiqueService.getBoutiqueProducts(boutiqueToSelect.id);
+      setProducts(productsData.products || []);
        
        // Changer vers l'onglet des produits
        setTabValue(2);
@@ -290,7 +298,7 @@ const Vendeur = () => {
         return;
       }
 
-      const deleted = await boutiqueService.deleteBoutique(targetBoutique.id);
+      await boutiqueService.deleteBoutique(targetBoutique.id);
       setBoutiques(prev => prev.filter(b => b.id !== targetBoutique.id));
       
       // Si on supprime la boutique principale ou sélectionnée, mettre à jour
@@ -299,7 +307,6 @@ const Vendeur = () => {
       }
       if (selectedBoutique && selectedBoutique.id === targetBoutique.id) {
         setSelectedBoutique(null);
-        setSelectedBoutiqueProducts([]);
         setProducts([]);
       }
       
@@ -329,10 +336,7 @@ const Vendeur = () => {
       } else {
         // Création d'une nouvelle boutique
         console.log(" Création de boutique !!!!!!!!!! :", boutiqueFormData)
-        const newBoutique = await boutiqueService.createBoutique({
-          ...boutiqueFormData,
-          vendorId: user.id
-        });
+        const newBoutique = await boutiqueService.createBoutique(user.id, boutiqueFormData);
         setBoutique(newBoutique);
         setBoutiques(prev => [newBoutique, ...prev]);
         setBoutiqueCount(prev => prev + 1);
@@ -368,16 +372,25 @@ const Vendeur = () => {
    * Les vendeurs créent des produits inactifs par défaut
    */
   const handleProductAdd = () => {
+    // Vérifier s'il y a des boutiques actives
+    const activeBoutiques = boutiques.filter(b => b.isActive);
+    if (activeBoutiques.length === 0) {
+      showNotification('Aucune boutique active trouvée. Veuillez d\'abord activer une boutique.', 'error');
+      return;
+    }
+
     setSelectedProduct(null);
     setProductFormData({
       name: '',
       description: '',
       price: '',
       stock: '',
-      category: '',
+      categorieId: '',
       images: [],
+      boutiqueId: activeBoutiques[0]?.id || '', // Sélectionner la première boutique active
       isActive: user?.role === 'ADMIN' ? true : false // Seuls les admins peuvent créer des produits actifs
     });
+    loadCategories(); // Recharger les catégories
     setProductModalOpen(true);
   };
 
@@ -388,10 +401,12 @@ const Vendeur = () => {
       description: product.description || '',
       price: product.price || '',
       stock: product.stockQuantity || '',
-      category: product.category || '',
+      categorieId: product.categorieId || '',
       images: product.images || [],
+      boutiqueId: product.boutiqueId || '',
       isActive: user?.role === 'ADMIN' ? (product.isActive !== false) : false // Les vendeurs ne peuvent pas modifier isActive
     });
+    loadCategories(); // Recharger les catégories
     setProductModalOpen(true);
   };
 
@@ -417,6 +432,7 @@ const Vendeur = () => {
         const updatedProduct = await productService.updateProduct(selectedProduct.id, {
           ...productFormData,
           boutiqueId: boutique.id,
+          categorieId: productFormData.categorieId,
           stockQuantity: productFormData.stock,
           isActive: isActiveValue
         });
@@ -428,9 +444,11 @@ const Vendeur = () => {
         const newProduct = await productService.createProduct({
           ...productFormData,
           boutiqueId: boutique.id,
+          categorieId: productFormData.categorieId,
           stockQuantity: productFormData.stock,
           isActive: isActiveValue
         });
+        //const newProduct = await productService.createProduct(productFormData);
         setProducts([...products, newProduct]);
         showNotification('Produit créé avec succès');
       }
@@ -460,7 +478,7 @@ const Vendeur = () => {
   const handleProfileSave = async () => {
     try {
       // Mise à jour du profil utilisateur
-      const updatedUser = await userService.updateProfile(profileFormData);
+      await userService.updateProfile(profileFormData);
       showNotification('Profil mis à jour avec succès');
       setProfileModalOpen(false);
     } catch (err) {
@@ -566,38 +584,74 @@ const Vendeur = () => {
 
               <Grid container spacing={3} sx={{ mt: 2 }}>
                 <Grid item xs={12} sm={6} md={3}>
-                  <Card sx={{ p: 2, textAlign: 'center' }}>
-                    <Store sx={{ fontSize: 40, color: 'primary.main', mb: 1 }} />
-                    <Typography variant="h6">{boutiqueCount}</Typography>
-                    <Typography variant="body2" color="text.secondary">Boutique(s)</Typography>
+                  <Card sx={{ 
+                    p: 3, 
+                    textAlign: 'center',
+                    background: 'linear-gradient(135deg, #1976d2 0%, #42a5f5 100%)',
+                    color: 'white',
+                    boxShadow: '0 4px 20px rgba(25, 118, 210, 0.3)'
+                  }}>
+                    <Store sx={{ fontSize: 48, mb: 1 }} />
+                    <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+                      {boutiqueCount}
+                    </Typography>
+                    <Typography variant="body1" sx={{ opacity: 0.9 }}>
+                      Boutique{boutiqueCount > 1 ? 's' : ''}
+                    </Typography>
                   </Card>
                 </Grid>
 
                 <Grid item xs={12} sm={6} md={3}>
-                  <Card sx={{ p: 3, textAlign: 'center' }}>
-                    <Inventory sx={{ fontSize: 40, color: 'secondary.main', mb: 1 }} />
-                    <Typography variant="h6">{products.length}</Typography>
-                    <Typography variant="body2" color="text.secondary">Produit(s)</Typography>
+                  <Card sx={{ 
+                    p: 3, 
+                    textAlign: 'center',
+                    background: 'linear-gradient(135deg, #7b1fa2 0%, #ba68c8 100%)',
+                    color: 'white',
+                    boxShadow: '0 4px 20px rgba(123, 31, 162, 0.3)'
+                  }}>
+                    <Inventory sx={{ fontSize: 48, mb: 1 }} />
+                    <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
+                      {products.length}
+                    </Typography>
+                    <Typography variant="body1" sx={{ opacity: 0.9 }}>
+                      Produit{products.length > 1 ? 's' : ''} total
+                    </Typography>
                   </Card>
                 </Grid>
 
                 <Grid item xs={12} sm={6} md={3}>
-                  <Card sx={{ p: 2, textAlign: 'center' }}>
-                    <Visibility sx={{ fontSize: 40, color: 'success.main', mb: 1 }} />
-                    <Typography variant="h6">
+                  <Card sx={{ 
+                    p: 3, 
+                    textAlign: 'center',
+                    background: 'linear-gradient(135deg, #2e7d32 0%, #66bb6a 100%)',
+                    color: 'white',
+                    boxShadow: '0 4px 20px rgba(46, 125, 50, 0.3)'
+                  }}>
+                    <Visibility sx={{ fontSize: 48, mb: 1 }} />
+                    <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
                       {products.filter(p => p.isActive).length}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">Produits disponibles</Typography>
+                    <Typography variant="body1" sx={{ opacity: 0.9 }}>
+                      Disponible{products.filter(p => p.isActive).length > 1 ? 's' : ''}
+                    </Typography>
                   </Card>
                 </Grid>
 
                 <Grid item xs={12} sm={6} md={3}>
-                  <Card sx={{ p: 2, textAlign: 'center' }}>
-                    <VisibilityOff sx={{ fontSize: 40, color: 'warning.main', mb: 1 }} />
-                    <Typography variant="h6">
+                  <Card sx={{ 
+                    p: 3, 
+                    textAlign: 'center',
+                    background: 'linear-gradient(135deg, #f57c00 0%, #ffb74d 100%)',
+                    color: 'white',
+                    boxShadow: '0 4px 20px rgba(245, 124, 0, 0.3)'
+                  }}>
+                    <VisibilityOff sx={{ fontSize: 48, mb: 1 }} />
+                    <Typography variant="h4" sx={{ fontWeight: 'bold', mb: 0.5 }}>
                       {products.filter(p => !p.isActive).length}
                     </Typography>
-                    <Typography variant="body2" color="text.secondary">Produits indisponibles</Typography>
+                    <Typography variant="body1" sx={{ opacity: 0.9 }}>
+                      Indisponible{products.filter(p => !p.isActive).length > 1 ? 's' : ''}
+                    </Typography>
                   </Card>
                 </Grid>
               </Grid>
@@ -613,18 +667,18 @@ const Vendeur = () => {
 
                   <Tooltip 
                     title={
-                      boutiqueCount >= 2 
-                        ? "Limite atteinte : Vous avez créé 2 boutiques. Un compte premium est requis pour créer plus de boutiques."
+                      boutiqueCount >= 1 
+                        ? "Limite atteinte !!! Passer à une autre formule d'abonnement pour créer plus de boutiques."
                         : "Créer une nouvelle boutique"
                     }
-                    arrow
+                    
                   >
                     <span>
                       <Button
                         variant="outlined"
                         startIcon={<Add />}
                         onClick={handleNewBoutique}
-                        disabled={boutiqueCount >= 2}
+                        disabled={boutiqueCount >= 1}
                       >
                         Créer une nouvelle boutique
                       </Button>
@@ -776,6 +830,16 @@ const Vendeur = () => {
           {/* Mes Produits */}
           {tabValue === 2 && (
             <Box>
+              {/* Alerte si la boutique est inactive */}
+              {boutique && !boutique.isActive && (
+                <Alert severity="warning" sx={{ mb: 3 }}>
+                  <Typography variant="body2">
+                    <strong>Boutique inactive :</strong> Vous ne pouvez pas ajouter de nouveaux produits tant que votre boutique n'est pas activée. 
+                    Veuillez d'abord activer votre boutique dans l'onglet "Ma Boutique".
+                  </Typography>
+                </Alert>
+              )}
+              
               <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 3 }}>
                 <Box>
                   <Typography variant="h5">Mes Produits</Typography>
@@ -818,13 +882,15 @@ const Vendeur = () => {
                   <Typography variant="body2" color="text.secondary" paragraph>
                     Commencez par ajouter vos premiers produits
                   </Typography>
-                  <Button
-                    variant="contained"
-                    startIcon={<Add />}
-                    onClick={handleProductAdd}
-                  >
-                    Ajouter un produit
-                  </Button>
+                <Button
+                  variant="contained"
+                  startIcon={<Add />}
+                  onClick={handleProductAdd}
+                  disabled={boutique && !boutique.isActive}
+                  title={boutique && !boutique.isActive ? 'Impossible d\'ajouter des produits à une boutique inactive' : ''}
+                >
+                  Ajouter un produit
+                </Button>
                 </Card>
               ) : (
                 <Grid container spacing={3}>
@@ -876,7 +942,7 @@ const Vendeur = () => {
                                 Stock disponible: {product.stockQuantity || 0} unité(s)
                               </Typography>
                               <Typography variant="body2" color="text.secondary" gutterBottom>
-                                Catégorie: {product.category || 'Non définie'}
+                                Catégorie: {product.categorie?.libelle || 'Non définie'}
                               </Typography>
                               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1 }}>
                                 <Typography variant="body2" color="text.secondary">
@@ -1282,6 +1348,33 @@ const Vendeur = () => {
             </Grid>
 
             <Grid item xs={12}>
+              <FormControl fullWidth required>
+                <InputLabel>Boutique</InputLabel>
+                <Select
+                  value={productFormData.boutiqueId}
+                  onChange={(e) => setProductFormData(prev => ({ ...prev, boutiqueId: e.target.value }))}
+                  label="Boutique"
+                >
+                  {boutiques.filter(b => b.isActive).map((boutique) => (
+                    <MenuItem key={boutique.id} value={boutique.id}>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Avatar src={boutique.logo} sx={{ width: 24, height: 24 }}>
+                          <Store sx={{ fontSize: 16 }} />
+                        </Avatar>
+                        <Box>
+                          <Typography variant="body2">{boutique.name}</Typography>
+                          <Typography variant="caption" color="text.secondary">
+                            {boutique.quartier}
+                          </Typography>
+                        </Box>
+                      </Box>
+                    </MenuItem>
+                  ))}
+                </Select>
+              </FormControl>
+            </Grid>
+
+            <Grid item xs={12}>
               <TextField
                 fullWidth
                 label="Description"
@@ -1318,17 +1411,30 @@ const Vendeur = () => {
               <FormControl fullWidth>
                 <InputLabel>Catégorie</InputLabel>
                 <Select
-                  value={productFormData.category}
-                  onChange={(e) => setProductFormData(prev => ({ ...prev, category: e.target.value }))}
+                  value={productFormData.categorieId}
+                  onChange={(e) => setProductFormData(prev => ({ ...prev, categorieId: e.target.value }))}
                   label="Catégorie"
+                  disabled={loadingCategories}
                 >
-                  <MenuItem value="Électronique">Électronique</MenuItem>
-                  <MenuItem value="Mode">Mode</MenuItem>
-                  <MenuItem value="Maison">Maison</MenuItem>
-                  <MenuItem value="Sport">Sport</MenuItem>
-                  <MenuItem value="Livre">Livre</MenuItem>
-                  <MenuItem value="Autre">Autre</MenuItem>
+                  {loadingCategories ? (
+                    <MenuItem disabled>
+                      <CircularProgress size={20} sx={{ mr: 1 }} />
+                      Chargement des catégories...
+                    </MenuItem>
+                  ) : categories.length === 0 ? (
+                    <MenuItem disabled>
+                      Aucune catégorie disponible
+                    </MenuItem>
+                  ) : (
+                    categories.map((category) => (
+                      <MenuItem key={category.id} value={category.id}>
+                        {category.libelle}
+                      </MenuItem>
+                    ))
+                  )}
                 </Select>
+
+
               </FormControl>
             </Grid>
 

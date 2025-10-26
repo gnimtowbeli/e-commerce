@@ -43,7 +43,7 @@ const Register = () => {
     phone: '',
     password: '',
     confirmPassword: '',
-    role: 'CUSTOMER',
+    role: 'USER',
     businessName: '',
     wantsBoutique: undefined,
     profilePhoto: ''
@@ -402,7 +402,7 @@ const Register = () => {
                   label="Type de compte"
                   onChange={(e) => setFormData({ ...formData, role: e.target.value })}
                 >
-                  <MenuItem value="CUSTOMER">Acheteur</MenuItem>
+                  <MenuItem value="USER">Acheteur</MenuItem>
                   <MenuItem value="VENDOR">Vendeur</MenuItem>
                 </Select>
               </FormControl>

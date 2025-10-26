@@ -175,8 +175,6 @@ router.post('/', authenticateToken,
   //body('email').exists({ checkFalsy: true }).isEmail().withMessage("Email requis et valide"),
   body('phone').optional().isMobilePhone().withMessage("Téléphone invalide"),
   body('quartier').exists({ checkFalsy: true }).isString().withMessage("Quartier requis")
-
-
   ]), async (req, res) => {
     
   try {
@@ -469,6 +467,26 @@ router.get('/limits', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Get subscription limits error:', error);
     res.status(500).json({ message: 'Erreur lors de la récupération des limites d\'abonnement' });
+  }
+});
+
+// Get nombre de boutique d'un vendeur
+router.get('/count/:vendorId', authenticateToken, async (req, res) => {
+  try {
+    // Vérifier que l'utilisateur est un vendeur
+    if (req.user.role !== 'VENDOR') {
+      return res.status(403).json({ message: 'Accès refusé. Seuls les vendeurs peuvent consulter leurs limites.' });
+    }
+    console.log('Get nombre de boutique :');
+    const boutiqueCount = await prisma.boutique.count({
+      where: {
+        vendorId: req.params.vendorId
+      }
+    });
+    return res.status(200).json({ boutiqueCount }); 
+  } catch (error) {
+    console.error('Get nombre de boutique d\'un vendeur error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération du nombre de boutique d\'un vendeur' });
   }
 });
 

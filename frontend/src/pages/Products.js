@@ -158,7 +158,9 @@ const Products = () => {
             </Stack>
           </Box>
 
-          <Grid container spacing={3}>
+          <Grid container spacing={3} sx={{ display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gridAutoRows: '1fr' }}>
             {products.map((product) => (
               <Grid item xs={12} sm={6} lg={3} key={product.id}>
                 <Card 

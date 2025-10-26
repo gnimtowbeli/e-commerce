@@ -238,19 +238,198 @@ const ProductDetail = () => {
         </Stack>
       </Box>
 
-      <Grid container spacing={4}>
-        {/* Images */}
-        <Grid item xs={12} md={6}>
-          <Card sx={{ position: 'relative' }}>
-            <Box sx={{ position: 'relative' }}>
+      <Grid container spacing={3}>
+        {/* 📋 Informations produit - 35% sur desktop, 100% sur mobile */}
+        <Grid item xs={12} md={4.2} sx={{ 
+          maxWidth: { md: '400px' },
+          width: '100%'
+        }}>
+          <Card sx={{ 
+            height: '100%', 
+            maxHeight: { md: '600px' },
+            width: '100%'
+          }}>
+            <CardContent sx={{ 
+              p: 3, 
+              height: '100%', 
+              display: 'flex', 
+              flexDirection: 'column',
+              overflow: 'hidden'
+            }}>
+              {/* Titre */}
+              <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>
+                {product.name}
+              </Typography>
+              
+              {product.category && (
+                <Chip 
+                  label={product.category} 
+                  color="primary" 
+                  variant="outlined" 
+                  sx={{ 
+                    mb: 2,
+                    width: 'fit-content',
+                    maxWidth: '100%',
+                    '& .MuiChip-label': {
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis'
+                    }
+                  }} 
+                />
+              )}
+
+              {/* Prix */}
+              <Typography variant="h3" color="primary.main" sx={{ fontWeight: 700, mb: 1 }}>
+                {product.price} FCFA
+              </Typography>
+              
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                Stock: {product.stockQuantity || 0} unités
+              </Typography>
+
+              {/* Boutique */}
+              {product.boutique && (
+                <Box sx={{ mb: 1 }}>
+                  <Typography variant="h6" gutterBottom>
+                    Vendu par
+                  </Typography>
+                  <Box 
+                    sx={{ 
+                      display: 'flex', 
+                      alignItems: 'center', 
+                      gap: 2,
+                      cursor: 'pointer',
+                      p: 1,
+                      borderRadius: 1,
+                      '&:hover': { bgcolor: 'action.hover' }
+                    }}
+                    onClick={() => navigate(`/boutiques/${product.boutique?.id}`)}
+                  >
+                    <Avatar sx={{ bgcolor: 'primary.main' }}>
+                      <Store />
+                    </Avatar>
+                    <Box>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
+                        {product.boutique.name}
+                      </Typography>
+                      {product.boutique.address && (
+                        <Typography variant="body2" color="text.secondary">
+                          <LocationOn sx={{ fontSize: 13, mr: 0.5, verticalAlign: 'middle' }} />
+                          {product.boutique.address}
+                        </Typography>
+                      )}
+                    </Box>
+                  </Box>
+                </Box>
+              )}
+
+              <Divider sx={{ my: 1 }} />
+
+              {/* Description */}
+              <Box sx={{ 
+                mb: 3, 
+                flex: 1, 
+                overflow: 'hidden', 
+                display: 'flex', 
+                flexDirection: 'column' 
+              }}>
+                <Typography variant="h6" gutterBottom>
+                  Description
+                </Typography>
+                <Box sx={{
+                  flex: 1,
+                  overflowY: 'auto',
+                  overflowX: 'hidden',
+                  p: 1,
+                  bgcolor: 'grey.50',
+                  borderRadius: 1,
+                  border: '1px solid',
+                  borderColor: 'grey.200',
+                  '&::-webkit-scrollbar': { width: '6px' },
+                  '&::-webkit-scrollbar-track': { background: '#f1f1f1', borderRadius: '3px' },
+                  '&::-webkit-scrollbar-thumb': {
+                    background: '#c1c1c1',
+                    borderRadius: '3px',
+                    '&:hover': { background: '#a8a8a8' },
+                  },
+                }}>
+                  <Typography variant="body1" color="text.secondary" sx={{ lineHeight: 1.9 }}>
+                    {product.description || 'Aucune description disponible'}
+                  </Typography>
+                </Box>
+              </Box>
+
+              {/* Actions - Section fixe en bas */}
+              <Box sx={{ flexShrink: 0 }}>
+                <Stack direction="row" spacing={2}>
+                  {(product.boutique?.whatsapp || product.boutique?.phone || product.boutique?.user?.phone) && (
+                    <Button
+                      variant="contained"
+                      size="large"
+                      startIcon={<WhatsApp />}
+                      onClick={handleWhatsAppClick}
+                      sx={{ 
+                        bgcolor: '#25D366',
+                        '&:hover': { bgcolor: '#128C7E' }
+                      }}
+                    >
+                      WhatsApp
+                    </Button>
+                  )}
+                 <IconButton color="primary">
+                    <Favorite />
+                  </IconButton>
+                  <IconButton color="primary">
+                    <Share />
+                  </IconButton>
+                </Stack>
+
+                {/* <Stack direction="row" spacing={1} justifyContent="center" sx={{ mt: 2 }}>
+                  <IconButton color="primary">
+                    <Favorite />
+                  </IconButton>
+                  <IconButton color="primary">
+                    <Share />
+                  </IconButton>
+                </Stack> */}
+              </Box>
+            </CardContent>
+          </Card>
+        </Grid>
+
+
+        {/* 🖼️ Images - 65% sur desktop, 100% sur mobile */}
+        <Grid item xs={12} md={7.8} sx={{ 
+                   maxWidth: { md: '725px' },
+          width: '100%'
+        }}>
+          <Card sx={{ 
+            position: 'relative',
+            width: '100%',
+            height: '100%'
+          }}>
+            <Box sx={{ 
+              position: 'relative',
+              width: '100%',
+              height: { xs: 300, md: 400 },
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center'
+            }}>
               <ImageCard
                 src={currentImage}
                 alt={product.name}
-                height={400}
-                sx={{ borderRadius: 1 }}
+                height="100%"
+                sx={{ 
+                  borderRadius: 1,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover'
+                }}
               />
               
-              {/* Navigation images si plusieurs images */}
+              {/* Navigation */}
               {hasMultipleImages && (
                 <>
                   <IconButton
@@ -260,8 +439,8 @@ const ProductDetail = () => {
                       left: 8,
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      bgcolor: 'rgba(255,255,255,0.8)',
-                      '&:hover': { bgcolor: 'rgba(255,255,255,0.9)' }
+                      bgcolor: 'rgba(255,255,255,0.9)',
+                      '&:hover': { bgcolor: 'white' }
                     }}
                   >
                     <ChevronLeft />
@@ -273,8 +452,8 @@ const ProductDetail = () => {
                       right: 8,
                       top: '50%',
                       transform: 'translateY(-50%)',
-                      bgcolor: 'rgba(255,255,255,0.8)',
-                      '&:hover': { bgcolor: 'rgba(255,255,255,0.9)' }
+                      bgcolor: 'rgba(255,255,255,0.9)',
+                      '&:hover': { bgcolor: 'white' }
                     }}
                   >
                     <ChevronRight />
@@ -282,7 +461,7 @@ const ProductDetail = () => {
                 </>
               )}
 
-              {/* Indicateur d'images multiples */}
+              {/* Indicateur */}
               {hasMultipleImages && (
                 <Box
                   sx={{
@@ -291,10 +470,11 @@ const ProductDetail = () => {
                     right: 8,
                     bgcolor: 'rgba(0,0,0,0.7)',
                     color: 'white',
-                    px: 1,
+                    px: 1.5,
                     py: 0.5,
                     borderRadius: 1,
-                    fontSize: '0.75rem'
+                    fontSize: '0.75rem',
+                    fontWeight: 500
                   }}
                 >
                   {currentImageIndex + 1} / {product.images.length}
@@ -302,9 +482,20 @@ const ProductDetail = () => {
               )}
             </Box>
 
-            {/* Miniatures des images */}
+            {/* Miniatures */}
             {hasMultipleImages && (
-              <Box sx={{ p: 2, display: 'flex', gap: 1, overflowX: 'auto' }}>
+              <Box
+                sx={{
+                  p: 2,
+                  display: 'flex',
+                  gap: 1,
+                  overflowX: 'auto',
+                  borderTop: '1px solid',
+                  borderColor: 'divider',
+                  bgcolor: 'grey.50',
+                  width: '100%'
+                }}
+              >
                 {product.images.map((image, index) => (
                   <Box
                     key={index}
@@ -315,9 +506,12 @@ const ProductDetail = () => {
                       borderRadius: 1,
                       overflow: 'hidden',
                       cursor: 'pointer',
-                      border: currentImageIndex === index ? '2px solid #1976d2' : '2px solid transparent',
+                      border: currentImageIndex === index
+                        ? '2px solid #1976d2'
+                        : '2px solid transparent',
                       opacity: currentImageIndex === index ? 1 : 0.7,
-                      '&:hover': { opacity: 1 }
+                      '&:hover': { opacity: 1 },
+                      transition: 'all 0.2s ease'
                     }}
                   >
                     <ImageCard
@@ -333,182 +527,9 @@ const ProductDetail = () => {
           </Card>
         </Grid>
 
-        {/* Informations produit */}
-        <Grid item xs={12} md={6}>
-          <Card sx={{ height: '100%' }}>
-            <CardContent>
-              <Stack spacing={3}>
-                {/* Titre et catégorie */}
-                <Box>
-                  <Typography variant="h4" gutterBottom sx={{ fontWeight: 700 }}>
-                    {product.name}
-                  </Typography>
-                  {product.category && (
-                    <Chip label={product.category} color="primary" variant="outlined" />
-                  )}
-                </Box>
 
-                {/* Prix et stock */}
-                <Box>
-                  <Typography variant="h3" color="primary.main" sx={{ fontWeight: 700 }}>
-                    {product.price}€
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary">
-                    Stock: {product.stockQuantity || 0} unités
-                  </Typography>
-                </Box>
-
-                {/* Description */}
-                <Box>
-                  <Typography variant="h6" gutterBottom>
-                    Description
-                  </Typography>
-                  <Typography variant="body1" color="text.secondary">
-                    {product.description || 'Aucune description disponible'}
-                  </Typography>
-                </Box>
-
-                {/* Boutique info */}
-                {product.boutique && (
-                  <Box>
-                    <Typography variant="h6" gutterBottom>
-                      Vendu par
-                    </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                      <Avatar sx={{ bgcolor: 'primary.main' }}>
-                        <Store />
-                      </Avatar>
-                      <Box>
-                        <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                          {product.boutique.name}
-                        </Typography>
-                        {product.boutique.address && (
-                          <Typography variant="body2" color="text.secondary">
-                            <LocationOn sx={{ fontSize: 16, mr: 0.5, verticalAlign: 'middle' }} />
-                            {product.boutique.address}
-                          </Typography>
-                        )}
-                      </Box>
-                    </Box>
-                  </Box>
-                )}
-
-                <Divider />
-
-                {/* Actions */}
-                <Stack direction="row" spacing={2}>
-                  <Button
-                    variant="contained"
-                    size="large"
-                    startIcon={<ShoppingCart />}
-                    disabled={product.stockQuantity === 0}
-                    sx={{ flexGrow: 1 }}
-                  >
-                    Ajouter au panier
-                  </Button>
-                  
-                  {(product.boutique?.whatsapp || product.boutique?.phone || product.boutique?.user?.phone) && (
-                    <Button
-                      variant="contained"
-                      size="large"
-                      startIcon={<WhatsApp />}
-                      onClick={handleWhatsAppClick}
-                      sx={{ 
-                        bgcolor: '#25D366',
-                        '&:hover': { bgcolor: '#128C7E' }
-                      }}
-                    >
-                      WhatsApp
-                    </Button>
-                  )}
-                </Stack>
-
-                {/* Actions secondaires */}
-                <Stack direction="row" spacing={1} justifyContent="center">
-                  <IconButton color="primary">
-                    <Favorite />
-                  </IconButton>
-                  <IconButton color="primary">
-                    <Share />
-                  </IconButton>
-                </Stack>
-              </Stack>
-            </CardContent>
-          </Card>
-        </Grid>
       </Grid>
 
-      {/* Informations boutique détaillées */}
-      {product.boutique && (
-        <Card sx={{ mt: 4 }}>
-          <CardContent>
-            <Typography variant="h5" gutterBottom>
-              Informations du vendeur
-            </Typography>
-            <Grid container spacing={3}>
-              <Grid item xs={12} md={6}>
-                <Stack spacing={2}>
-                  <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <Store color="primary" />
-                    <Typography variant="subtitle1" sx={{ fontWeight: 600 }}>
-                      {product.boutique.name}
-                    </Typography>
-                  </Box>
-                  
-                  {product.boutique.address && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <LocationOn color="action" />
-                      <Typography variant="body2">{product.boutique.address}</Typography>
-                    </Box>
-                  )}
-                  
-                  {product.boutique.phone && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Phone color="action" />
-                      <Typography variant="body2">{product.boutique.phone}</Typography>
-                    </Box>
-                  )}
-                  
-                  {product.boutique.user?.email && (
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                      <Email color="action" />
-                      <Typography variant="body2">{product.boutique.user.email}</Typography>
-                    </Box>
-                  )}
-                </Stack>
-              </Grid>
-              
-              <Grid item xs={12} md={6}>
-                <Stack direction="row" spacing={2}>
-                  <Button
-                    variant="outlined"
-                    startIcon={<Store />}
-                    onClick={() => navigate('/boutiques')}
-                    fullWidth
-                  >
-                    Voir la boutique
-                  </Button>
-                  
-                  {(product.boutique?.whatsapp || product.boutique?.phone || product.boutique?.user?.phone) && (
-                    <Button
-                      variant="contained"
-                      startIcon={<WhatsApp />}
-                      onClick={handleWhatsAppClick}
-                      sx={{ 
-                        bgcolor: '#25D366',
-                        '&:hover': { bgcolor: '#128C7E' }
-                      }}
-                      fullWidth
-                    >
-                      Contacter
-                    </Button>
-                  )}
-                </Stack>
-              </Grid>
-            </Grid>
-          </CardContent>
-        </Card>
-      )}
     </Container>
   );
 };

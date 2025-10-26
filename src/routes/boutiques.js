@@ -1,8 +1,18 @@
 const express = require('express');
 const prisma = require('../lib/prisma');
 const { authenticateToken } = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { body } = require('express-validator');
+const { canCreateBoutique, checkSubscriptionLimits } = require('../utils/subscriptionLimits');
+
+
+
+//const { body, param, validationResult } = require('express-validator');// validation des champs
+
 
 const router = express.Router();
+
+
 
 // Get all boutiques
 router.get('/', async (req, res) => {
@@ -102,58 +112,17 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// Create boutique (Vendor only)
-router.post('/', async (req, res) => {
-  try {
-    const { 
-      name, 
-      description, 
-      address, 
-      quartier, 
-      phone, 
-      whatsapp, 
-      email, 
-      openingHours, 
-      specialties 
-    } = req.body;
-
-    const boutique = await prisma.boutique.create({
-      data: {
-        name,
-        description,
-        address,
-        quartier,
-        phone,
-        whatsapp,
-        email,
-        openingHours,
-        specialties: specialties || [],
-        vendorId: req.user.id,
-        isActive: true,
-        isSuspended: false,
-        assignedReferenceCode: `REF-${Date.now().toString(36).toUpperCase()}`,
-        codeUsageCount: 0,
-        maxCodeUsage: 100
-      },
-      include: {
-        user: {
-          select: {
-            name: true,
-            profilePhoto: true
-          }
-        }
-      }
-    });
-
-    res.status(201).json(boutique);
-  } catch (error) {
-    console.error('Create boutique error:', error);
-    res.status(500).json({ message: 'Internal server error' });
-  }
-});
 
 // Update boutique (Vendor only)
-router.put('/:id', async (req, res) => {
+router.put('/:id', validate([
+  body('name').exists({ checkFalsy: true }).isString().withMessage("Nom requis"),
+  //body('email').exists({ checkFalsy: true }).isEmail().withMessage("Email requis et valide"),
+  body('phone').exists().isMobilePhone().withMessage("Téléphone invalide"),
+  body('quartier').exists({ checkFalsy: true }).isString().withMessage("Quartier requis")
+
+  ]), async (req, res) => {
+    console.log("entree methode update boutique");
+
   try {
     const { 
       name, 
@@ -187,7 +156,7 @@ router.put('/:id', async (req, res) => {
           select: {
             name: true,
             profilePhoto: true
-          }
+          } 
         }
       }
     });
@@ -200,7 +169,16 @@ router.put('/:id', async (req, res) => {
 });
 
 // Create boutique (Vendor only)
-router.post('/', authenticateToken, async (req, res) => {
+router.post('/', authenticateToken, 
+    validate([
+  body('name').exists({ checkFalsy: true }).isString().withMessage("Nom requis"),
+  //body('email').exists({ checkFalsy: true }).isEmail().withMessage("Email requis et valide"),
+  body('phone').optional().isMobilePhone().withMessage("Téléphone invalide"),
+  body('quartier').exists({ checkFalsy: true }).isString().withMessage("Quartier requis")
+
+
+  ]), async (req, res) => {
+    
   try {
     const {
       name,
@@ -212,7 +190,8 @@ router.post('/', authenticateToken, async (req, res) => {
       email,
       openingHours,
       specialties,
-      logo
+      logo,
+      isActive
     } = req.body;
 
     // Vérifier que l'utilisateur est un vendeur ou admin
@@ -220,6 +199,59 @@ router.post('/', authenticateToken, async (req, res) => {
       return res.status(403).json({ message: 'Accès refusé. Seuls les vendeurs peuvent créer des boutiques.' });
     }
 
+    // Vérifier les limites d'abonnement pour les vendeurs
+    if (req.user.role === 'VENDOR') {
+      try {
+        console.log('Vérification des limites de boutiques pour le vendeur:', req.user.userId);
+        const limits = await canCreateBoutique(req.user.userId);
+        console.log('Limites de boutiques récupérées:', limits);
+        
+        if (!limits.canCreate) {
+          console.log('Limite de boutiques atteinte, blocage de la création');
+          return res.status(403).json({ 
+            message: `Limite de boutiques atteinte. Vous avez ${limits.currentBoutiques}/${limits.maxBoutiques} boutiques avec votre abonnement "${limits.formuleIntitule}".`,
+            limits: {
+              current: limits.currentBoutiques,
+              max: limits.maxBoutiques,
+              remaining: limits.remainingBoutiques,
+              formule: limits.formuleIntitule
+            }
+          });
+        }
+        console.log('Limites de boutiques OK, création autorisée');
+      } catch (limitError) {
+        console.error('Erreur lors de la vérification des limites de boutiques:', limitError);
+        // En cas d'erreur, on continue sans vérifier les limites
+        console.log('Continuation sans vérification des limites de boutiques');
+      }
+    }
+    // Générer un code de référence unique pour chaque boutique
+    const generateUniqueReferenceCode = async () => {
+      let code;
+      let isUnique = false;
+      
+      while (!isUnique) {
+        // Générer un code unique avec timestamp et partie de l'ID utilisateur
+        const timestamp = Date.now().toString().slice(-6);
+        const userIdPart = req.user.userId.slice(-4).toUpperCase();
+        code = `REF-${userIdPart}-${timestamp}`;
+        
+        // Vérifier si ce code existe déjà
+        const existingBoutique = await prisma.boutique.findUnique({
+          where: { assignedReferenceCode: code }
+        });
+        
+        isUnique = !existingBoutique;
+      }
+      
+      return code;
+    };
+
+    const uniqueReferenceCode = await generateUniqueReferenceCode();
+    
+    // Déterminer la valeur d'isActive selon le rôle
+    const isActiveValue = req.user.role === 'ADMIN' ? (isActive !== undefined ? isActive : true) : false;
+    
     const boutique = await prisma.boutique.create({
       data: {
         name,
@@ -233,7 +265,8 @@ router.post('/', authenticateToken, async (req, res) => {
         specialties: specialties || [],
         logo,
         vendorId: req.user.userId,
-        assignedReferenceCode: `REF-${req.user.userId.slice(-6).toUpperCase()}`
+        assignedReferenceCode: uniqueReferenceCode,
+        isActive: isActiveValue
       },
       include: {
         user: {
@@ -253,7 +286,8 @@ router.post('/', authenticateToken, async (req, res) => {
 });
 
 // Update boutique (Vendor only)
-router.put('/:id', authenticateToken, async (req, res) => {
+router.put('/:id' , async (req, res) => {
+
   try {
     const {
       name,
@@ -265,7 +299,8 @@ router.put('/:id', authenticateToken, async (req, res) => {
       email,
       openingHours,
       specialties,
-      logo
+      logo,
+      isActive
     } = req.body;
 
     // Vérifier que la boutique appartient au vendeur ou que l'utilisateur est admin
@@ -281,6 +316,9 @@ router.put('/:id', authenticateToken, async (req, res) => {
       return res.status(403).json({ message: 'Accès refusé. Vous ne pouvez modifier que vos propres boutiques.' });
     }
 
+    // Déterminer la valeur d'isActive selon le rôle
+    const isActiveValue = req.user.role === 'ADMIN' ? (isActive !== undefined ? isActive : existingBoutique.isActive) : false;
+    
     const boutique = await prisma.boutique.update({
       where: { id: req.params.id },
       data: {
@@ -293,7 +331,8 @@ router.put('/:id', authenticateToken, async (req, res) => {
         email,
         openingHours,
         specialties: specialties || [],
-        logo
+        logo,
+        isActive: isActiveValue
       },
       include: {
         user: {
@@ -336,6 +375,120 @@ router.delete('/:id', authenticateToken, async (req, res) => {
   } catch (error) {
     console.error('Delete boutique error:', error);
     res.status(500).json({ message: 'Erreur lors de la suppression de la boutique' });
+  }
+});
+
+// Recupere le nombre de boutique par vendeur(Vendor only)
+router.get('/count/:id', authenticateToken, async (req, res) => {
+  try {
+    // Vérifier si l'id n'est pas null
+    if(!req.params.id){
+      return res.status(400).json({ message: 'ID du vendeur requis' });
+    }
+
+    // Requette pour recureper le nombre de boutique par vendeur
+    const boutiqueCount = await prisma.boutique.count({
+      where: {
+        vendorId: req.params.id
+      }
+    });
+    return res.status(200).json({ boutiqueCount });
+
+  } catch (error) {
+    res.status(500).json({ message: 'Erreur lors de la récupération du nombre de boutique' });
+  }
+});
+
+// Récupérer toutes les boutiques d'un vendeur
+router.get('/vendor/:vendorId', authenticateToken, async (req, res) => {
+  try {
+    const { vendorId } = req.params;
+
+    // Vérifier que l'utilisateur peut accéder aux boutiques de ce vendeur
+    if (req.user.role !== 'ADMIN' && req.user.userId !== vendorId) {
+      return res.status(403).json({ message: 'Accès refusé' });
+    }
+
+    const boutiques = await prisma.boutique.findMany({
+      where: {
+        vendorId: vendorId
+      },
+      include: {
+        user: {
+          select: {
+            name: true,
+            email: true,
+            profilePhoto: true
+          }
+        },
+        products: {
+          select: {
+            id: true,
+            name: true,
+            isActive: true
+          }
+        }
+      },
+      orderBy: {
+        createdAt: 'desc'
+      }
+    });
+
+    res.status(200).json({ boutiques });
+
+  } catch (error) {
+    console.error('Get vendor boutiques error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération des boutiques du vendeur' });
+  }
+});
+
+// Get subscription limits for vendor
+router.get('/limits', authenticateToken, async (req, res) => {
+  try {
+    // Vérifier que l'utilisateur est un vendeur
+    if (req.user.role !== 'VENDOR') {
+      return res.status(403).json({ message: 'Accès refusé. Seuls les vendeurs peuvent consulter leurs limites.' });
+    }
+
+    const limits = await checkSubscriptionLimits(req.user.userId);
+    
+    res.json({
+      success: true,
+      limits: {
+        hasActiveSubscription: limits.hasActiveSubscription,
+        maxBoutiques: limits.maxBoutiques,
+        maxProduits: limits.maxProduits,
+        currentBoutiques: limits.currentBoutiques,
+        currentProduits: limits.currentProduits,
+        remainingBoutiques: limits.maxBoutiques - limits.currentBoutiques,
+        remainingProduits: limits.maxProduits - limits.currentProduits,
+        formuleIntitule: limits.formuleIntitule,
+        subscriptionId: limits.subscriptionId
+      }
+    });
+  } catch (error) {
+    console.error('Get subscription limits error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération des limites d\'abonnement' });
+  }
+});
+
+// Get nombre de boutique d'un vendeur
+router.get('/count/:vendorId', authenticateToken, async (req, res) => {
+  try {
+    // Vérifier que l'utilisateur est un vendeur
+    if (req.user.role !== 'VENDOR') {
+      return res.status(403).json({ message: 'Accès refusé. Seuls les vendeurs peuvent consulter leurs limites.' });
+    }
+
+    const boutiqueCount = await prisma.boutique.count({
+      where: {
+        vendorId: req.params.vendorId
+      }
+    });
+    return res.status(200).json({ boutiqueCount }); 
+  } catch (error) {
+    console.error('Get nombre de boutique d\'un vendeur error:', error);
+    res.status(500).json({ message: 'Erreur lors de la récupération du nombre de boutique d\'un vendeur' });
   }
 });
 

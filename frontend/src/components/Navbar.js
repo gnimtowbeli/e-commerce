@@ -103,8 +103,8 @@ const Navbar = () => {
         menuItems.push({ label: 'Administration', path: '/admin', icon: <AdminPanelSettings /> });
     }
 
-    // Ajouter Vendeur si l'utilisateur est vendeur ou admin
-    if (user?.role === 'VENDOR' || user?.role === 'ADMIN') {
+    // Ajouter Vendeur si l'utilisateur est vendeur 
+    if (user?.role === 'VENDOR') {
         menuItems.push({ label: 'Mon Espace Vendeur', path: '/vendeur', icon: <Store /> });
     }
 

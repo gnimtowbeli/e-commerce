@@ -51,7 +51,7 @@ const Boutiques = () => {
         setBoutiques(data.boutiques || data);
         setError(null);
       } catch (err) {
-        console.error('Erreur lors du chargement des boutiques:', err);
+        // console.error('Erreur lors du chargement des boutiques:', err);
         setError('Erreur lors du chargement des boutiques');
         setBoutiques([]);
       } finally {
@@ -148,12 +148,13 @@ const Boutiques = () => {
       </Box>
 
       {/* Boutiques Grid */}
-      <Grid container spacing={3}   sx={{ margin: 0, width: '100%'}}>
+      <Grid container spacing={3}   sx={{display: 'grid',
+  gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+  gridAutoRows: '1fr'}}>
         {filteredBoutiques.map((boutique) => (
           <Grid item xs={12} sm={6} md={4} lg={3} key={boutique.id} >
             <Card 
               sx={{ 
-                width: 270,
                 height: '100%',
                 display: 'flex',
                 flexDirection: 'column',
@@ -168,7 +169,7 @@ const Boutiques = () => {
                 <ImageCard
                   src={boutique.logo}
                   alt={boutique.name}
-                  height={300}
+                  height={200}
                 />
                 {/* <Box
                   sx={{

@@ -40,6 +40,7 @@ const productService = {
   createProduct: async (productData) => {
     try {
       const response = await api.post('/products', productData);
+      console.log('Create product response:', productData);
       return response.data;
     } catch (error) {
       console.error('Erreur lors de l\'enregistrement du produit:', error);
