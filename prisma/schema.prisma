@@ -32,6 +32,20 @@ model User {
   @@map("users")
 }
 
+model Categorie {
+  id        String   @id @default(cuid())
+  code      String   @unique
+  libelle   String
+  statut    Boolean  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  products Product[]
+
+  @@map("categories")
+}
+
 model SecurityEvent {
   id        String           @id @default(cuid())
   type      String
@@ -91,12 +105,14 @@ model Boutique {
   @@map("boutiques")
 }
 
+
 model Product {
   id            String    @id @default(cuid())
   name          String
   description   String?
   price         Decimal
-  category      String?
+  categorieId   String?
+  categorie     Categorie? @relation(fields: [categorieId], references: [id])
   images        String[]
   stockQuantity Int?      @default(0)
   boutiqueId    String
