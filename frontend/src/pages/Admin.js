@@ -8,21 +8,11 @@ import {
   Tab,
   Grid,
   Card,
-  CardContent,
-  CardActions,
   Button,
   Chip,
   Avatar,
   IconButton,
-  Dialog,
-  DialogTitle,
-  DialogContent,
-  DialogActions,
   TextField,
-  FormControl,
-  InputLabel,
-  Select,
-  MenuItem,
   Alert,
   Table,
   TableBody,
@@ -37,7 +27,6 @@ import {
   InputAdornment
 } from '@mui/material';
 import {
-  Dashboard,
   People,
   Store,
   Inventory,
@@ -45,8 +34,6 @@ import {
   CheckCircle,
   Edit,
   Add,
-  Visibility,
-  Settings,
   Search,
   Delete,
   Clear
@@ -55,6 +42,8 @@ import { useAuth } from '../context/AuthContext';
 import { adminService } from '../services/adminService';
 import { productService } from '../services/productService';
 import { subscriptionService } from '../services/subscriptionService';
+import formuleAbonnementService from '../services/formuleAbonnementService';
+import abonnementUtilisateurService from '../services/abonnementUtilisateurService';
 import categorieService from '../services/categorieService';
 import UserModal from '../components/admin/UserModal';
 import BoutiqueModal from '../components/admin/BoutiqueModal';
@@ -64,18 +53,19 @@ import SubscriptionModal from '../components/admin/SubscriptionModal';
 import ConfirmationModal from '../components/admin/ConfirmationModal';
 import AdModal from '../components/admin/AdModal';
 import CategoryModal from '../components/admin/CategoryModal';
+import FormuleAbonnementModal from '../components/admin/FormuleAbonnementModal';
+import AbonnementUtilisateurModal from '../components/admin/AbonnementUtilisateurModal';
 import Notification from '../components/Notification';
 
 const Admin = () => {
   const { user } = useAuth();
   const [activeTab, setActiveTab] = useState(0);
-  const [lastActiveTab, setLastActiveTab] = useState(0);
   const [users, setUsers] = useState([]);
   const [boutiques, setBoutiques] = useState([]);
   const [products, setProducts] = useState([]);
   const [subscriptionPlans, setSubscriptionPlans] = useState([]);
   const [subscriptions, setSubscriptions] = useState([]);
-  const [ads, setAds] = useState([]);
+  const [abonnementsUtilisateur, setAbonnementsUtilisateur] = useState([]);
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(false);
 
@@ -91,8 +81,8 @@ const Admin = () => {
   const [productSearchInput, setProductSearchInput] = useState(''); // Valeur temporaire dans le champ
   const [subscriptionPlanSearchTerm, setSubscriptionPlanSearchTerm] = useState('');
   const [subscriptionPlanSearchInput, setSubscriptionPlanSearchInput] = useState('');
-  const [subscriptionSearchTerm, setSubscriptionSearchTerm] = useState('');
-  const [subscriptionSearchInput, setSubscriptionSearchInput] = useState('');
+  const [abonnementUtilisateurSearchTerm, setAbonnementUtilisateurSearchTerm] = useState('');
+  const [abonnementUtilisateurSearchInput, setAbonnementUtilisateurSearchInput] = useState('');
 
   // États pour la pagination
   const [userPage, setUserPage] = useState(0);
@@ -106,7 +96,10 @@ const Admin = () => {
   const [subscriptionPlanTotal, setSubscriptionPlanTotal] = useState(0);
   const [subscriptionPage, setSubscriptionPage] = useState(0);
   const [subscriptionRowsPerPage, setSubscriptionRowsPerPage] = useState(10);
+  const [abonnementUtilisateurPage, setAbonnementUtilisateurPage] = useState(0);
+  const [abonnementUtilisateurRowsPerPage, setAbonnementUtilisateurRowsPerPage] = useState(10);
   const [subscriptionTotal, setSubscriptionTotal] = useState(0);
+  const [abonnementUtilisateurTotal, setAbonnementUtilisateurTotal] = useState(0);
 
   // États pour les données filtrées (pour éviter les re-renders)
   const [filteredUsersData, setFilteredUsersData] = useState([]);
@@ -115,10 +108,6 @@ const Admin = () => {
   const [filteredBoutiquesTotal, setFilteredBoutiquesTotal] = useState(0);
   const [filteredProductsData, setFilteredProductsData] = useState([]);
   const [filteredProductsTotal, setFilteredProductsTotal] = useState(0);
-  const [filteredSubscriptionPlansData, setFilteredSubscriptionPlansData] = useState([]);
-  const [filteredSubscriptionPlansTotal, setFilteredSubscriptionPlansTotal] = useState(0);
-  const [filteredSubscriptionsData, setFilteredSubscriptionsData] = useState([]);
-  const [filteredSubscriptionsTotal, setFilteredSubscriptionsTotal] = useState(0);
 
   // États pour les modales
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -128,9 +117,12 @@ const Admin = () => {
   const [selectedBoutique, setSelectedBoutique] = useState(null);
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [subscriptionPlanModalOpen, setSubscriptionPlanModalOpen] = useState(false);
+  const [formuleAbonnementModalOpen, setFormuleAbonnementModalOpen] = useState(false);
   const [subscriptionModalOpen, setSubscriptionModalOpen] = useState(false);
+  const [abonnementUtilisateurModalOpen, setAbonnementUtilisateurModalOpen] = useState(false);
   const [selectedSubscriptionPlan, setSelectedSubscriptionPlan] = useState(null);
   const [selectedSubscription, setSelectedSubscription] = useState(null);
+  const [selectedAbonnementUtilisateur, setSelectedAbonnementUtilisateur] = useState(null);
   const [categoryModalOpen, setCategoryModalOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState(null);
   const [togglingCategories, setTogglingCategories] = useState(new Set());
@@ -147,7 +139,6 @@ const Admin = () => {
 
   const handleTabChange = (event, newValue) => {
     setActiveTab(newValue);
-    setLastActiveTab(newValue);
   };
 
   // Fonction pour ouvrir le modal de confirmation
@@ -287,6 +278,19 @@ const Admin = () => {
     loadSubscriptionPlans();
   };
 
+  const handleAbonnementUtilisateurSearch = () => {
+    setAbonnementUtilisateurSearchTerm(abonnementUtilisateurSearchInput);
+    setAbonnementUtilisateurPage(0);
+    loadAbonnementsUtilisateur();
+  };
+
+  const handleAbonnementUtilisateurSearchClear = () => {
+    setAbonnementUtilisateurSearchInput('');
+    setAbonnementUtilisateurSearchTerm('');
+    setAbonnementUtilisateurPage(0);
+    loadAbonnementsUtilisateur();
+  };
+
   // Handlers pour la pagination des formules d'abonnement
   const handleSubscriptionPlanPageChange = (event, newPage) => {
     setSubscriptionPlanPage(newPage);
@@ -307,6 +311,16 @@ const Admin = () => {
     setSubscriptionPage(0);
   };
 
+  // Handlers pour la pagination des abonnements utilisateur
+  const handleAbonnementUtilisateurPageChange = (event, newPage) => {
+    setAbonnementUtilisateurPage(newPage);
+  };
+
+  const handleAbonnementUtilisateurRowsPerPageChange = (event) => {
+    setAbonnementUtilisateurRowsPerPage(parseInt(event.target.value, 10));
+    setAbonnementUtilisateurPage(0);
+  };
+
 
 
   // Fonction pour recharger intelligemment selon l'onglet actif
@@ -321,6 +335,8 @@ const Admin = () => {
       loadSubscriptionPlans();
     } else if (activeTab === 4) {
       loadSubscriptions();
+    } else if (activeTab === 5) {
+      loadAbonnementsUtilisateur();
     } else if (activeTab === 7) {
       loadCategories(true);
     }
@@ -403,7 +419,7 @@ const Admin = () => {
     if (activeTab === 4) {
       loadSubscriptions();
     }
-  }, [subscriptionPage, subscriptionRowsPerPage, subscriptionSearchTerm, activeTab]);
+  }, [subscriptionPage, subscriptionRowsPerPage, activeTab]);
 
   const loadUsers = async () => {
     try {
@@ -446,13 +462,11 @@ const Admin = () => {
     try {
       setLoading(true);
       const params = {
-        page: subscriptionPlanPage + 1,
-        limit: subscriptionPlanRowsPerPage,
         search: subscriptionPlanSearchTerm
       };
-      const data = await subscriptionService.getSubscriptionPlans(params);
-      setSubscriptionPlans(data.plans);
-      setSubscriptionPlanTotal(data.total || 0);
+      const data = await formuleAbonnementService.getFormules(params);
+      setSubscriptionPlans(data.data || []);
+      setSubscriptionPlanTotal(data.count || 0);
     } catch (err) {
       showNotification('Erreur lors du chargement des formules d\'abonnement', 'error');
     } finally {
@@ -466,13 +480,29 @@ const Admin = () => {
       const params = {
         page: subscriptionPage + 1,
         limit: subscriptionRowsPerPage,
-        search: subscriptionSearchTerm
+        search: ''
       };
       const data = await subscriptionService.getSubscriptions(params);
       setSubscriptions(data.subscriptions);
       setSubscriptionTotal(data.total || 0);
     } catch (err) {
       showNotification('Erreur lors du chargement des abonnements', 'error');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const loadAbonnementsUtilisateur = async () => {
+    try {
+      setLoading(true);
+      const params = {
+        search: abonnementUtilisateurSearchTerm
+      };
+      const data = await abonnementUtilisateurService.getAbonnements(params);
+      setAbonnementsUtilisateur(data.data || []);
+      setAbonnementUtilisateurTotal(data.count || 0);
+    } catch (err) {
+      showNotification('Erreur lors du chargement des abonnements utilisateur', 'error');
     } finally {
       setLoading(false);
     }
@@ -546,6 +576,8 @@ const Admin = () => {
       loadSubscriptionPlans();
     } else if (activeTab === 4) {
       loadSubscriptions();
+    } else if (activeTab === 5) {
+      loadAbonnementsUtilisateur();
     } else if (activeTab === 7) {
       loadCategories(true);
     }
@@ -639,7 +671,7 @@ const Admin = () => {
             <Tab label="Boutiques" />
             <Tab label="Produits" />
             <Tab label="Formules d'Abonnement" />
-            <Tab label="Abonnements" />
+            <Tab label="Abonnements Utilisateur" />
             <Tab label="Annonces" />
             <Tab label="Commandes" />
             <Tab label="Catégories" />
@@ -1282,7 +1314,7 @@ const Admin = () => {
             <Button
               variant="contained"
               startIcon={<Add />}
-              onClick={() => setSubscriptionPlanModalOpen(true)}
+              onClick={() => setFormuleAbonnementModalOpen(true)}
             >
               Ajouter une formule
             </Button>
@@ -1339,11 +1371,11 @@ const Admin = () => {
               <TableHead>
                 <TableRow>
                   <TableCell>Code</TableCell>
-                  <TableCell>Intitulé</TableCell>
+                  <TableCell>Libellé</TableCell>
                   <TableCell>Description</TableCell>
                   <TableCell>Prix</TableCell>
-                  <TableCell>Boutiques</TableCell>
-                  <TableCell>Produits</TableCell>
+                  <TableCell>Nb Produits</TableCell>
+                  <TableCell>Date de création</TableCell>
                   <TableCell>Statut</TableCell>
                   <TableCell>Actions</TableCell>
                 </TableRow>
@@ -1361,27 +1393,27 @@ const Admin = () => {
                     </TableCell>
                     <TableCell>
                       <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
-                        {plan.intitule}
+                        {plan.libelle}
                       </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" color="text.secondary">
-                        {plan.description}
+                        {plan.description || 'Aucune description'}
                       </Typography>
                     </TableCell>
                     <TableCell>
                       <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'success.main' }}>
-                        {plan.prix_formule ? `${plan.prix_formule} FCFA` : 'Non défini'}
+                        {plan.prix ? `${plan.prix} FCFA` : 'Non défini'}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
-                        {plan.nombre_boutique}
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'info.main' }}>
+                        {plan.nombreProduit || 0}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
-                        {plan.nombre_produit}
+                      <Typography variant="body2" color="text.secondary">
+                        {new Date(plan.dateCreation).toLocaleDateString('fr-FR')}
                       </Typography>
                     </TableCell>
                     <TableCell>
@@ -1397,7 +1429,7 @@ const Admin = () => {
                         <IconButton 
                           onClick={() => {
                             setSelectedSubscriptionPlan(plan);
-                            setSubscriptionPlanModalOpen(true);
+                            setFormuleAbonnementModalOpen(true);
                           }}
                           color="primary"
                           title="Modifier la formule"
@@ -1407,11 +1439,33 @@ const Admin = () => {
                         <IconButton 
                           onClick={() => {
                             openConfirmationModal(
-                              'Supprimer la formule d\'abonnement',
-                              `Êtes-vous sûr de vouloir supprimer la formule "${plan.intitule}" ?`,
+                              `${plan.statut ? 'Désactiver' : 'Activer'} la formule`,
+                              `Êtes-vous sûr de vouloir ${plan.statut ? 'désactiver' : 'activer'} la formule "${plan.libelle}" ?`,
                               async () => {
                                 try {
-                                  await subscriptionService.deleteSubscriptionPlan(plan.id);
+                                  await formuleAbonnementService.toggleFormuleStatus(plan.id);
+                                  showNotification(`Formule ${plan.statut ? 'désactivée' : 'activée'} avec succès`);
+                                  loadSubscriptionPlans();
+                                } catch (err) {
+                                  showNotification('Erreur lors de la modification du statut', 'error');
+                                  throw err;
+                                }
+                              }
+                            );
+                          }}
+                          color={plan.statut ? 'error' : 'success'}
+                          title={plan.statut ? 'Désactiver la formule' : 'Activer la formule'}
+                        >
+                          {plan.statut ? <Block /> : <CheckCircle />}
+                        </IconButton>
+                        <IconButton 
+                          onClick={() => {
+                            openConfirmationModal(
+                              'Supprimer la formule d\'abonnement',
+                              `Êtes-vous sûr de vouloir supprimer la formule "${plan.libelle}" ?`,
+                              async () => {
+                                try {
+                                  await formuleAbonnementService.deleteFormule(plan.id);
                                   showNotification('Formule d\'abonnement supprimée avec succès');
                                   loadSubscriptionPlans();
                                 } catch (err) {
@@ -1450,22 +1504,70 @@ const Admin = () => {
           />
         </TabPanel>
 
-        {/* Onglet Abonnements */}
+        
+
+        {/* Onglet Abonnements Utilisateur */}
         <TabPanel value={activeTab} index={4}>
           <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
             <Box>
-              <Typography variant="h6">Gestion des Abonnements</Typography>
+              <Typography variant="h6">Gestion des Abonnements Utilisateur</Typography>
               <Typography variant="body2" color="text.secondary">
-                {subscriptionTotal} abonnement(s) attribué(s)
+                {abonnementUtilisateurTotal} abonnement(s) utilisateur attribué(s)
               </Typography>
             </Box>
             <Button
               variant="contained"
               startIcon={<Add />}
-              onClick={() => setSubscriptionModalOpen(true)}
+              onClick={() => setAbonnementUtilisateurModalOpen(true)}
             >
               Attribuer un abonnement
             </Button>
+          </Box>
+
+          {/* Barre de recherche */}
+          <Box sx={{ display: 'flex', gap: 2, mb: 2, alignItems: 'center' }}>
+            <TextField
+              size="small"
+              placeholder="Rechercher par utilisateur ou formule..."
+              value={abonnementUtilisateurSearchInput}
+              onChange={(e) => setAbonnementUtilisateurSearchInput(e.target.value)}
+              onKeyPress={(e) => e.key === 'Enter' && handleAbonnementUtilisateurSearch()}
+              sx={{ minWidth: 300 }}
+              InputProps={{
+                startAdornment: (
+                  <InputAdornment position="start">
+                    <Search />
+                  </InputAdornment>
+                ),
+                endAdornment: abonnementUtilisateurSearchInput && (
+                  <InputAdornment position="end">
+                    <IconButton
+                      size="small"
+                      onClick={handleAbonnementUtilisateurSearchClear}
+                      edge="end"
+                    >
+                      <Clear />
+                    </IconButton>
+                  </InputAdornment>
+                )
+              }}
+            />
+            <Button
+              variant="outlined"
+              onClick={handleAbonnementUtilisateurSearch}
+              disabled={!abonnementUtilisateurSearchInput}
+            >
+              Rechercher
+            </Button>
+            {abonnementUtilisateurSearchTerm && (
+              <Button
+                variant="text"
+                onClick={handleAbonnementUtilisateurSearchClear}
+                startIcon={<Clear />}
+              >
+                Effacer
+              </Button>
+            )}
           </Box>
 
           <TableContainer>
@@ -1475,62 +1577,73 @@ const Admin = () => {
                   <TableCell>Utilisateur</TableCell>
                   <TableCell>Formule</TableCell>
                   <TableCell>Prix</TableCell>
-                  <TableCell>Période</TableCell>
+                  <TableCell>Date de début</TableCell>
+                  <TableCell>Date de fin</TableCell>
                   <TableCell>Statut</TableCell>
                   <TableCell>Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {subscriptions.map((subscription) => (
-                  <TableRow key={subscription.id}>
+                {abonnementsUtilisateur.map((abonnement) => (
+                  <TableRow key={abonnement.id}>
                     <TableCell>
-                      <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                          {subscription.user_name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {subscription.user_email || subscription.user_phone}
-                        </Typography>
+                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Avatar sx={{ width: 32, height: 32 }}>
+                          {abonnement.user?.name?.charAt(0) || 'U'}
+                        </Avatar>
+                        <Box>
+                          <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
+                            {abonnement.user?.name || 'Utilisateur inconnu'}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {abonnement.user?.email || abonnement.user?.phone || 'N/A'}
+                          </Typography>
+                        </Box>
                       </Box>
                     </TableCell>
                     <TableCell>
                       <Box>
-                        <Typography variant="body2" sx={{ fontWeight: 'bold' }}>
-                          {subscription.plan_name}
-                        </Typography>
-                        <Typography variant="caption" color="text.secondary">
-                          {subscription.nombre_boutique} boutiques, {subscription.nombre_produit} produits
+                        <Chip
+                          label={abonnement.formule?.code || 'N/A'}
+                          color="primary"
+                          size="small"
+                          variant="outlined"
+                          sx={{ mb: 0.5 }}
+                        />
+                        <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>
+                          {abonnement.formule?.libelle || 'Formule inconnue'}
                         </Typography>
                       </Box>
                     </TableCell>
                     <TableCell>
-                      <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'primary.main' }}>
-                        {subscription.prix} FCFA
+                      <Typography variant="body2" sx={{ fontWeight: 'bold', color: 'success.main' }}>
+                        {abonnement.formule?.prix ? `${abonnement.formule.prix} FCFA` : 'Non défini'}
                       </Typography>
                     </TableCell>
                     <TableCell>
-                      <Box>
-                        <Typography variant="body2">
-                          Début: {new Date(subscription.date_debut).toLocaleDateString()}
-                        </Typography>
-                        <Typography variant="body2">
-                          Fin: {new Date(subscription.date_fin).toLocaleDateString()}
-                        </Typography>
-                      </Box>
+                      <Typography variant="body2" color="text.secondary">
+                        {new Date(abonnement.dateDebut).toLocaleDateString('fr-FR')}
+                      </Typography>
+                    </TableCell>
+                    <TableCell>
+                      <Typography variant="body2" color="text.secondary">
+                        {abonnement.dateFin ? new Date(abonnement.dateFin).toLocaleDateString('fr-FR') : 'Illimitée'}
+                      </Typography>
                     </TableCell>
                     <TableCell>
                       <Chip
-                        label={subscription.statut ? 'Actif' : 'Inactif'}
-                        color={subscription.statut ? 'success' : 'error'}
+                        label={abonnement.statut === 'actif' ? 'Actif' : abonnement.statut === 'inactif' ? 'Inactif' : 'Expiré'}
+                        color={abonnement.statut === 'actif' ? 'success' : abonnement.statut === 'inactif' ? 'warning' : 'error'}
                         size="small"
+                        variant="outlined"
                       />
                     </TableCell>
                     <TableCell>
                       <Box sx={{ display: 'flex', gap: 1 }}>
                         <IconButton 
                           onClick={() => {
-                            setSelectedSubscription(subscription);
-                            setSubscriptionModalOpen(true);
+                            setSelectedAbonnementUtilisateur(abonnement);
+                            setAbonnementUtilisateurModalOpen(true);
                           }}
                           color="primary"
                           title="Modifier l'abonnement"
@@ -1538,36 +1651,40 @@ const Admin = () => {
                           <Edit />
                         </IconButton>
                         <IconButton 
-                          onClick={async () => {
-                            try {
-                              await subscriptionService.updateSubscriptionStatus(
-                                subscription.id, 
-                                !subscription.statut
-                              );
-                              showNotification(`Abonnement ${!subscription.statut ? 'activé' : 'désactivé'} avec succès`);
-                              loadSubscriptions();
-                            } catch (err) {
-                              showNotification('Erreur lors de la modification du statut', 'error');
-                            }
+                          onClick={() => {
+                            openConfirmationModal(
+                              `${abonnement.statut === 'actif' ? 'Désactiver' : 'Activer'} l'abonnement`,
+                              `Êtes-vous sûr de vouloir ${abonnement.statut === 'actif' ? 'désactiver' : 'activer'} l'abonnement de ${abonnement.user?.name} ?`,
+                              async () => {
+                                try {
+                                  await abonnementUtilisateurService.toggleAbonnementStatus(abonnement.id);
+                                  showNotification(`Abonnement ${abonnement.statut === 'actif' ? 'désactivé' : 'activé'} avec succès`);
+                                  loadAbonnementsUtilisateur();
+                                } catch (err) {
+                                  showNotification('Erreur lors de la modification du statut', 'error');
+                                  throw err;
+                                }
+                              }
+                            );
                           }}
-                          color={subscription.statut ? 'error' : 'success'}
-                          title={subscription.statut ? 'Désactiver l\'abonnement' : 'Activer l\'abonnement'}
+                          color={abonnement.statut === 'actif' ? 'error' : 'success'}
+                          title={abonnement.statut === 'actif' ? 'Désactiver l\'abonnement' : 'Activer l\'abonnement'}
                         >
-                          {subscription.statut ? <Block /> : <CheckCircle />}
+                          {abonnement.statut === 'actif' ? <Block /> : <CheckCircle />}
                         </IconButton>
                         <IconButton 
                           onClick={() => {
                             openConfirmationModal(
                               'Supprimer l\'abonnement',
-                              `Êtes-vous sûr de vouloir supprimer définitivement l'abonnement de ${subscription.user_name} ?`,
+                              `Êtes-vous sûr de vouloir supprimer définitivement l'abonnement de ${abonnement.user?.name} ?`,
                               async () => {
                                 try {
-                                  await subscriptionService.deleteSubscription(subscription.id);
+                                  await abonnementUtilisateurService.deleteAbonnement(abonnement.id);
                                   showNotification('Abonnement supprimé avec succès');
-                                  loadSubscriptions();
+                                  loadAbonnementsUtilisateur();
                                 } catch (err) {
                                   showNotification('Erreur lors de la suppression de l\'abonnement', 'error');
-                                  throw err; // Re-throw pour que le modal reste ouvert en cas d'erreur
+                                  throw err;
                                 }
                               }
                             );
@@ -1585,20 +1702,81 @@ const Admin = () => {
             </Table>
           </TableContainer>
 
-          {/* Pagination */}
           <TablePagination
             rowsPerPageOptions={[5, 10, 25]}
             component="div"
-            count={subscriptionTotal}
-            rowsPerPage={subscriptionRowsPerPage}
-            page={subscriptionPage}
-            onPageChange={handleSubscriptionPageChange}
-            onRowsPerPageChange={handleSubscriptionRowsPerPageChange}
+            count={abonnementUtilisateurTotal}
+            rowsPerPage={abonnementUtilisateurRowsPerPage}
+            page={abonnementUtilisateurPage}
+            onPageChange={handleAbonnementUtilisateurPageChange}
+            onRowsPerPageChange={handleAbonnementUtilisateurRowsPerPageChange}
             labelRowsPerPage="Lignes par page:"
             labelDisplayedRows={({ from, to, count }) => 
               `${from}-${to} sur ${count !== -1 ? count : `plus de ${to}`}`
             }
           />
+        </TabPanel>
+
+        {/* Onglet Annonces */}
+        <TabPanel value={activeTab} index={5}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Box>
+              <Typography variant="h6">Gestion des Annonces</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Gestion des annonces publicitaires
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => {
+                // TODO: Implémenter l'ajout d'annonces
+                console.log('Ajouter une annonce');
+              }}
+            >
+              Ajouter une annonce
+            </Button>
+          </Box>
+
+          <Box sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              Fonctionnalité en cours de développement
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              La gestion des annonces sera bientôt disponible
+            </Typography>
+          </Box>
+        </TabPanel>
+
+        {/* Onglet Commandes */}
+        <TabPanel value={activeTab} index={6}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 2 }}>
+            <Box>
+              <Typography variant="h6">Gestion des Commandes</Typography>
+              <Typography variant="body2" color="text.secondary">
+                Suivi et gestion des commandes
+              </Typography>
+            </Box>
+            <Button
+              variant="contained"
+              startIcon={<Add />}
+              onClick={() => {
+                // TODO: Implémenter l'ajout de commandes
+                console.log('Ajouter une commande');
+              }}
+            >
+              Nouvelle commande
+            </Button>
+          </Box>
+
+          <Box sx={{ p: 3, textAlign: 'center' }}>
+            <Typography variant="h6" color="text.secondary" gutterBottom>
+              Fonctionnalité en cours de développement
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              La gestion des commandes sera bientôt disponible
+            </Typography>
+          </Box>
         </TabPanel>
 
         {/* Onglet Catégories */}
@@ -1800,6 +1978,22 @@ const Admin = () => {
         product={selectedProduct}
       />
 
+      <FormuleAbonnementModal
+        open={formuleAbonnementModalOpen}
+        onClose={() => {
+          setFormuleAbonnementModalOpen(false);
+          setSelectedSubscriptionPlan(null);
+        }}
+        onSuccess={(message) => {
+          showNotification(message);
+          // Recharger l'onglet actuel si c'est l'onglet formules d'abonnement
+          if (activeTab === 3) {
+            loadSubscriptionPlans();
+          }
+        }}
+        formule={selectedSubscriptionPlan}
+      />
+
       <SubscriptionPlanModal
         open={subscriptionPlanModalOpen}
         onClose={() => {
@@ -1847,6 +2041,21 @@ const Admin = () => {
           }
         }}
         category={selectedCategory}
+      />
+
+      {/* Modal d'abonnement utilisateur */}
+      <AbonnementUtilisateurModal
+        open={abonnementUtilisateurModalOpen}
+        onClose={() => {
+          setAbonnementUtilisateurModalOpen(false);
+          setSelectedAbonnementUtilisateur(null);
+        }}
+        onSave={(abonnement) => {
+          showNotification(selectedAbonnementUtilisateur ? 'Abonnement modifié avec succès' : 'Abonnement créé avec succès');
+          loadAbonnementsUtilisateur();
+        }}
+        abonnement={selectedAbonnementUtilisateur}
+        isEdit={!!selectedAbonnementUtilisateur}
       />
 
       {/* Modal de confirmation */}

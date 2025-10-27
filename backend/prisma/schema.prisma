@@ -28,6 +28,7 @@ model User {
   vendorReviews   Review[]        @relation("VendorReviews")
   securityEvents  SecurityEvent[]
   loginAttempts   LoginAttempt[]
+  abonnements    AbonnementUtilisateur[] 
 
   @@map("users")
 }
@@ -45,6 +46,39 @@ model Categorie {
 
   @@map("categories")
 }
+
+model FormuleAbonnement {
+  id               String   @id @default(cuid())
+  code             String
+  libelle          String
+  description      String?
+  prix             Float
+  nombreProduit    Int      @default(0)
+  statut           Boolean   @default(true)
+  dateCreation     DateTime  @default(now())
+  dateModification DateTime  @updatedAt
+
+
+  abonnements    AbonnementUtilisateur[] 
+
+  @@map("formule_abonnement")
+}
+
+model AbonnementUtilisateur {
+  id               String             @id @default(cuid())
+  utilisateurId    String
+  formuleId        String
+  dateDebut        DateTime            @default(now())
+  dateFin          DateTime?
+  statut           String              @default("actif")
+
+  user      User   @relation(fields: [utilisateurId], references: [id])
+  formule          FormuleAbonnement   @relation(fields: [formuleId], references: [id])
+
+  @@map("abonnement_utilisateur")
+}
+
+
 
 model SecurityEvent {
   id        String           @id @default(cuid())
