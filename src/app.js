@@ -12,6 +12,8 @@ const cartRoutes = require('./routes/cart');
 const userRoutes = require('./routes/users');
 const boutiqueRoutes = require('./routes/boutiques');
 const adminRoutes = require('./routes/admin');
+const formuleRoutes = require('./routes/formulesAbonnement');
+const abonnementRoutes = require('./routes/abonnementsUtilisateur');
 
 // Load environment variables
 dotenv.config();
@@ -43,6 +45,8 @@ app.use('/api/cart', cartRoutes);
 app.use('/api/users', userRoutes);
 app.use('/api/boutiques', boutiqueRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/formules', formuleRoutes);
+app.use('/api/abonnements', abonnementRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

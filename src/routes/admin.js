@@ -904,34 +904,30 @@ router.get('/subscriptions', async (req, res) => {
     const subscriptions = await prisma.$queryRawUnsafe(`
       SELECT 
         au.id,
-        au.user_id,
-        au.formule_abonnement_id,
-        au.description,
-        au.prix,
-        au.date_debut,
-        au.date_fin,
+        au."utilisateurId",
+        au."formuleId",
+        au."dateDebut",
+        au."dateFin",
         au.statut,
-        au.created_at,
         u.name as user_name,
         u.email as user_email,
         u.phone as user_phone,
-        f.intitule as plan_name,
+        f.libelle as plan_name,
         f.code as plan_code,
-        f.nombre_boutique,
-        f.nombre_produit
+        f.prix as plan_prix
       FROM abonnement_utilisateur au
-      JOIN users u ON au.user_id = u.id
-      JOIN formule_abonnement f ON au.formule_abonnement_id = f.id
+      JOIN users u ON au."utilisateurId" = u.id
+      JOIN formule_abonnement f ON au."formuleId" = f.id
       WHERE ${whereClause}
-      ORDER BY au.created_at DESC
+      ORDER BY au."dateDebut" DESC
       LIMIT $${params.length + 1} OFFSET $${params.length + 2}
     `, ...params, parseInt(limit), parseInt(skip));
 
     const totalResult = await prisma.$queryRawUnsafe(`
       SELECT COUNT(*) as total
       FROM abonnement_utilisateur au
-      JOIN users u ON au.user_id = u.id
-      JOIN formule_abonnement f ON au.formule_abonnement_id = f.id
+      JOIN users u ON au."utilisateurId" = u.id
+      JOIN formule_abonnement f ON au."formuleId" = f.id
       WHERE ${whereClause}
     `, ...params);
 
